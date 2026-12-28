@@ -14,6 +14,8 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SheetIdRouteImport } from './routes/sheet.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiSharedTokenRouteImport } from './routes/api/shared/$token'
+import { Route as ApiWorkbooksIdRouteImport } from './routes/api/workbooks/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSharedTokenRoute = ApiSharedTokenRouteImport.update({
+  id: '/api/shared/$token',
+  path: '/api/shared/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWorkbooksIdRoute = ApiWorkbooksIdRouteImport.update({
+  id: '/api/workbooks/$id',
+  path: '/api/workbooks/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +59,8 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sheet/$id': typeof SheetIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/shared/$token': typeof ApiSharedTokenRoute
+  '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +68,8 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sheet/$id': typeof SheetIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/shared/$token': typeof ApiSharedTokenRoute
+  '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,12 +78,28 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sheet/$id': typeof SheetIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/shared/$token': typeof ApiSharedTokenRoute
+  '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/robots.txt' | '/sitemap.xml' | '/sheet/$id' | '/api/auth/$'
+  fullPaths:
+    | '/'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/sheet/$id'
+    | '/api/auth/$'
+    | '/api/shared/$token'
+    | '/api/workbooks/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/robots.txt' | '/sitemap.xml' | '/sheet/$id' | '/api/auth/$'
+  to:
+    | '/'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/sheet/$id'
+    | '/api/auth/$'
+    | '/api/shared/$token'
+    | '/api/workbooks/$id'
   id:
     | '__root__'
     | '/'
@@ -75,6 +107,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/sheet/$id'
     | '/api/auth/$'
+    | '/api/shared/$token'
+    | '/api/workbooks/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -83,6 +117,8 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SheetIdRoute: typeof SheetIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiSharedTokenRoute: typeof ApiSharedTokenRoute
+  ApiWorkbooksIdRoute: typeof ApiWorkbooksIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -122,6 +158,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/shared/$token': {
+      id: '/api/shared/$token'
+      path: '/api/shared/$token'
+      fullPath: '/api/shared/$token'
+      preLoaderRoute: typeof ApiSharedTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/workbooks/$id': {
+      id: '/api/workbooks/$id'
+      path: '/api/workbooks/$id'
+      fullPath: '/api/workbooks/$id'
+      preLoaderRoute: typeof ApiWorkbooksIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -131,6 +181,8 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SheetIdRoute: SheetIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiSharedTokenRoute: ApiSharedTokenRoute,
+  ApiWorkbooksIdRoute: ApiWorkbooksIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

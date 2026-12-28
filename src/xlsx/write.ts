@@ -28,11 +28,8 @@ import {
   type Range,
   type StructuralOp
 } from './refs';
-import {
-  drawingEntries,
-  readWorkbook,
-  safeUrl
-} from './read';
+import { safeUrl } from './links';
+import { drawingEntries, readWorkbook } from './read';
 import { cfRuleXml, dvRuleXml, rangesKey, readCfRule } from './rules';
 import {
   attribute,

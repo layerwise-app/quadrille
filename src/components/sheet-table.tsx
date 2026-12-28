@@ -3,7 +3,7 @@ import { cellLink, cellStyle, plainValue } from '~/xlsx/cells';
 import { showValue } from '~/xlsx/display';
 import { columnWidth, rowHeight } from '~/xlsx/geometry';
 import type { Range } from '~/xlsx/refs';
-import { safeUrl } from '~/xlsx/read';
+import { safeUrl } from '~/xlsx/links';
 import type { BorderSide, CellStyle, Snapshot } from '~/xlsx/types';
 
 const LINE = ['', '1px solid', '1px solid', '1px dotted', '1px dashed', '1px dashed', '1px dashed', '3px double', '2px solid', '2px dashed', '2px dashed', '2px dashed', '2px dashed', '3px solid'];

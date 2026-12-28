@@ -63,6 +63,8 @@ export const config = {
   limits: {
     maxFileBytes: 15_000_000,
     maxUnzippedBytes: 400_000_000,
+    /** Compressed contents or original file saved in a workspace */
+    maxStoredBytes: 30_000_000,
     maxCells: 300_000,
     maxMerges: 20_000,
     /** Images people insert, before they're stored in the workbook */
@@ -85,6 +87,7 @@ export const config = {
 
   versions: { keep: 50 },
   trash: { keepDays: 30 },
+  lists: { pageSize: 50 },
   invites: { validDays: 7 },
   email: { perWorkspacePerDay: 60 },
 
