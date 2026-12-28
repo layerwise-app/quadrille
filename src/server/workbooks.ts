@@ -411,8 +411,9 @@ const stampsOf = async (context: Context, workbookId: string) =>
       .from(stamp)
       .where(eq(stamp.workbookId, workbookId))
       .orderBy(asc(stamp.requestedAt), asc(stamp.id))
-  ).map(({ workbookId: _, requestedAt, stampedAt, ...s }) => ({
+  ).map(({ requestedAt, stampedAt, ...s }) => ({
     ...s,
+    workbookId: undefined,
     requestedAt: requestedAt.getTime(),
     stampedAt: stampedAt?.getTime() ?? null
   }));

@@ -16,7 +16,7 @@ export function cleanName(text: string, max = 120): string {
     clean = clean.replace(/<\/?[a-z!][^<>]*>/gi, '');
   }
   return clean
-    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+    .replace(/[\p{Cc}\u2028\u2029]/gu, ' ')
     .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .trim()

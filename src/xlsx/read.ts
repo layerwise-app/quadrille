@@ -396,7 +396,7 @@ function readSheet(part: SheetPart, context: SheetContext): void {
   };
   const view = root.path('sheetViews', 'sheetView');
   const pane = view?.child('pane');
-  const frozen = /^frozen/.test(pane?.get('state') ?? '');
+  const frozen = pane?.get('state')?.startsWith('frozen') ?? false;
   const rows = frozen ? Math.trunc(Number(pane!.get('ySplit') ?? 0)) : 0;
   const columns = frozen ? Math.trunc(Number(pane!.get('xSplit') ?? 0)) : 0;
   const sheet: Sheet = {

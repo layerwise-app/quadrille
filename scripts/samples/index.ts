@@ -56,7 +56,7 @@ export async function build(): Promise<void> {
     const empty = Object.values(done.sheets).flatMap((sheet) =>
       Object.entries(sheet.cellData).flatMap(([r, row]) =>
         Object.entries(row)
-          .filter(([, cell]) => cell?.f && (cell.v === undefined || /^#/.test(String(cell.v))))
+          .filter(([, cell]) => cell?.f && (cell.v === undefined || String(cell.v).startsWith('#')))
           .map(([c, cell]) => `${sheet.name}!${cellName(+r, +c)} ${cell!.v} ${cell!.f}`)
       )
     );

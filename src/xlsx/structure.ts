@@ -489,7 +489,8 @@ export class WorkbookStructure {
   }
 
   private mapComments(part: string, op: StructuralOp): void {
-    for (const node of [...this.pack.doc(part).root.descendants()]) {
+    const nodes = Array.from(this.pack.doc(part).root.descendants());
+    for (const node of nodes) {
       if (!/^(comment|threadedComment)$/.test(node.local)) continue;
       const ref = node.get('ref');
       if (!ref) continue;

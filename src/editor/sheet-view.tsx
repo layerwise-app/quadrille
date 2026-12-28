@@ -1,6 +1,7 @@
 import { useTheme } from 'next-themes';
 import { useEffect, useRef } from 'react';
 import type { StoredWorkbook } from '~/workbook/doc';
+import { loadSheetFonts } from './fonts';
 import type { EditorSession } from './session';
 
 /** A workbook to look at, inside another page. */
@@ -23,7 +24,8 @@ export function SheetView({
     const host = document.createElement('div');
     host.className = 'absolute inset-0';
     container.current.appendChild(host);
-    void import('./session').then(({ EditorSession }) => {
+    void import('./session').then(async ({ EditorSession }) => {
+      await loadSheetFonts();
       if (gone) return;
       session.current = new EditorSession({
         container: host,

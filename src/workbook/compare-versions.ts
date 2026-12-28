@@ -122,7 +122,8 @@ export function compareVersions(
     };
     for (const [r, row] of Object.entries(now.cellData))
       for (const c of Object.keys(row)) seen(Number(r), Number(c));
-    for (const key of [...before.keys()]) {
+    // Reading a cell takes it out of the list, which a Map allows.
+    for (const key of before.keys()) {
       const [row, column] = key.split(':').map(Number);
       seen(row!, column!);
     }

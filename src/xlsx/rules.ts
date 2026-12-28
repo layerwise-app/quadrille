@@ -232,7 +232,7 @@ export function cfRuleXml(
       case 'average':
         return as(
           'aboveAverage',
-          `${/^less/.test(r.operator ?? '') ? ' aboveAverage="0"' : ''}${/OrEqual$/.test(r.operator ?? '') ? ' equalAverage="1"' : ''}`
+          `${r.operator?.startsWith('less') ? ' aboveAverage="0"' : ''}${r.operator?.endsWith('OrEqual') ? ' equalAverage="1"' : ''}`
         );
       case 'duplicateValues':
       case 'uniqueValues':

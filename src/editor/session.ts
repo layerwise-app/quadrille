@@ -115,6 +115,11 @@ export class EditorSession {
   private loading = true;
   private checking: ((input: CheckInput) => void) | null = null;
   private stampStates = new Map<string, StampState>();
+  private showRendered = () => {};
+  /** Resolves when the sheet is on the canvas for the first time. */
+  readonly rendered = new Promise<void>((resolve) => {
+    this.showRendered = resolve;
+  });
   private stampTimer: ReturnType<typeof setTimeout> | undefined;
   private chartListeners = new Set<() => void>();
   private chartVersion = 0;
@@ -184,6 +189,7 @@ export class EditorSession {
           if (stage < this.api.Enum.LifecycleStages.Rendered) return;
           dispose();
           this.isRendered = true;
+          this.showRendered();
           if (!this.disposed) this.drawPaper(id);
         }
       );

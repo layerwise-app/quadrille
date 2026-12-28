@@ -34,6 +34,7 @@ import { useFilePicker, useOpening, type OpenedWorkbook } from '~/files/opening'
 import { config } from '~/quadrille.config';
 import type { WorkbookDoc } from '~/workbook/doc';
 import type { Place, Snapshot } from '~/xlsx/types';
+import { loadSheetFonts } from './fonts';
 import { Changes } from './changes';
 import { Receipt } from './receipt';
 import type { EditorSession } from './session';
@@ -132,7 +133,7 @@ export function WorkbookEditor({
     container.current.appendChild(host);
     void import('./session')
       .then(async ({ EditorSession }) => {
-        await document.fonts?.load("12px 'Archivo Variable'");
+        await loadSheetFonts();
         if (gone) return;
         current = new EditorSession({
           container: host,
@@ -148,9 +149,12 @@ export function WorkbookEditor({
         setSession(current);
         if (import.meta.env.DEV)
           (window as { quadrille?: EditorSession }).quadrille = current;
+        await current.rendered;
+        if (gone) return;
         // The values are painted 2 frames later.
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
+            if (gone) return;
             settled();
             const report = workbook.doc.report;
             if (report && !workbook.doc.checked && !gone) {
@@ -453,7 +457,7 @@ export function WorkbookEditor({
 }
 
 const fileName = (name: string) =>
-  name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim() || 'Workbook';
+  name.replace(/[\\/:*?"<>|\p{Cc}]/gu, ' ').trim() || 'Workbook';
 
 function MenuOf({
   children,

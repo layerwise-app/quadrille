@@ -9,7 +9,6 @@ import {
   sameFormula,
   samePlain,
   sharedMasters,
-  type SharedMasters
 } from './cells';
 import { showFormula, showValue } from './display';
 import { canSpill, functionNames, storedFormula } from './functions-out';
@@ -1580,7 +1579,7 @@ class Writer {
       }
       const styleA = before.options?.tableStyleId;
       const styleB = after.options?.tableStyleId;
-      if (styleB && styleB !== styleA && /^TableStyle/.test(styleB)) {
+      if (styleB && styleB !== styleA && styleB.startsWith('TableStyle')) {
         node.child('tableStyleInfo')?.set('name', styleB);
         line(after, 'Table style', styleB);
       }
@@ -1644,7 +1643,7 @@ class Writer {
         )
         .join(
           ''
-        )}</tableColumns><tableStyleInfo name="${/^TableStyle/.test(style) ? encodeAttr(style) : 'TableStyleLight1'}" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`
+        )}</tableColumns><tableStyleInfo name="${style.startsWith('TableStyle') ? encodeAttr(style) : 'TableStyleLight1'}" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`
     );
     pack.setContentType(
       target,

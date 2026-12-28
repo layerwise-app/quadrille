@@ -115,7 +115,7 @@ export async function addToWorkspace(
       name,
       docUpload: started.doc.id,
       originalUpload: started.original?.id ?? null,
-      stamps: stamps.map(({ approverId: _, ...stamp }) => stamp)
+      stamps: stamps.map((stamp) => ({ ...stamp, approverId: undefined }))
     }
   });
   return id;
