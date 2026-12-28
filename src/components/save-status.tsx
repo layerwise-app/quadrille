@@ -1,3 +1,4 @@
+import type { ArrivalState } from '~/files/arrivals';
 import type { TeamState } from '~/files/team-workbook';
 import { recent } from '~/lib/format';
 import type { SaveState } from '~/workbook/autosave';
@@ -23,11 +24,33 @@ export function LocalStatus({ state }: { state: SaveState }) {
   );
 }
 
+/** A workbook that's uploaded for the first time, behind the open sheet */
+export const arrivalText = ({
+  status,
+  message
+}: ArrivalState): [text: string, title: string] =>
+  status === 'offline'
+    ? [
+        'Offline',
+        'The workbook is kept in this browser and uploaded when you’re back online.'
+      ]
+    : status === 'failed'
+      ? [
+          'Not saved',
+          `${message} The workbook is kept in this browser, and the upload is tried again.`
+        ]
+      : [
+          'Saving',
+          'The workbook is kept in this browser while it’s uploaded. You can go on working.'
+        ];
+
 /** Saved, Saving, or Offline, for a workbook in a workspace. */
 export function TeamStatus({ state }: { state: TeamState }) {
-  const { info, save, offline, canEdit } = state;
+  const { info, save, offline, canEdit, arrival } = state;
   const unsent = save !== 'saved';
-  const [text, title] = offline
+  const [text, title] = arrival
+    ? arrivalText(arrival)
+    : offline
     ? [
         'Offline',
         unsent
@@ -42,11 +65,14 @@ export function TeamStatus({ state }: { state: TeamState }) {
             canEdit ? 'Saved' : 'Looking',
             `${info.updatedBy}, ${recent(info.updatedAt)}`
           ];
+  const isBad = arrival
+    ? arrival.status !== 'saving'
+    : offline || save === 'failed';
   return (
     <span
       role='status'
       title={title}
-      className={offline || save === 'failed' ? 'text-destructive' : undefined}
+      className={isBad ? 'text-destructive' : undefined}
     >
       {text}
     </span>

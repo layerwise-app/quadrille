@@ -8,7 +8,7 @@ import {
   version,
   workbook
 } from '~/db/schema';
-import { newId, newToken } from '~/lib/ids';
+import { isOwnId, newId, newToken } from '~/lib/ids';
 import { config } from '~/quadrille.config';
 import type { Range } from '~/xlsx/refs';
 import { requireLink, requireMember, requireWorkbook } from './access';
@@ -232,29 +232,46 @@ export type NewStamp = {
   fingerprint: string | null;
 };
 
+/**
+ * Starts the upload of a workbook that a browser already shows under an ID
+ * of its own. When an earlier try did arrive and only its answer got lost,
+ * this says so instead.
+ */
 export async function startWorkbook(
   context: Context,
   me: Me,
-  input: { workspaceId: string; size: number; originalSize: number | null }
+  input: {
+    id: string;
+    workspaceId: string;
+    size: number;
+    originalSize: number | null;
+  }
 ) {
   await requireMember(context, me.id, input.workspaceId, 'editor');
+  if (!(await isOwnId(input.id, me.id))) throw notFound();
+  const [made] = await context.db
+    .select({ name: workbook.name, workspaceId: workbook.workspaceId })
+    .from(workbook)
+    .where(eq(workbook.id, input.id));
+  if (made) {
+    if (made.workspaceId !== input.workspaceId) throw notFound();
+    return { made: { name: made.name } };
+  }
   const target = { workspaceId: input.workspaceId, workbookId: null };
-  return {
-    doc: await startUpload(context, me, { ...target, size: input.size }),
-    original:
-      input.originalSize === null
-        ? null
-        : await startUpload(context, me, {
-            ...target,
-            size: input.originalSize
-          })
-  };
+  const [doc, original] = await Promise.all([
+    startUpload(context, me, { ...target, size: input.size }),
+    input.originalSize === null
+      ? null
+      : startUpload(context, me, { ...target, size: input.originalSize })
+  ]);
+  return { made: null, doc, original };
 }
 
 export async function finishWorkbook(
   context: Context,
   me: Me,
   input: {
+    id: string;
     workspaceId: string;
     folderId: string | null;
     name: string;
@@ -264,38 +281,66 @@ export async function finishWorkbook(
   }
 ) {
   await requireMember(context, me.id, input.workspaceId, 'editor');
-  if (input.folderId)
-    await requireFolder(context, {
-      workspaceId: input.workspaceId,
-      folderId: input.folderId
-    });
+  const { id } = input;
+  if (
+    !(await isOwnId(id, me.id)) ||
+    // Their IDs start with the workbook's, so they can't be somebody else's.
+    input.stamps.some((s) => !s.id.startsWith(`${id}-`))
+  )
+    throw notFound();
+  const [inFolder] = input.folderId
+    ? await context.db
+        .select({ id: folder.id })
+        .from(folder)
+        .where(
+          and(
+            eq(folder.id, input.folderId),
+            eq(folder.workspaceId, input.workspaceId)
+          )
+        )
+    : [];
   const target = { workspaceId: input.workspaceId, workbookId: null };
-  const doc = await finishUpload(context, me, {
-    ...target,
-    id: input.docUpload
-  });
-  const original = input.originalUpload
-    ? await finishUpload(context, me, { ...target, id: input.originalUpload })
-    : null;
-  const id = await insertWorkbook(context, me, {
-    ...input,
-    key: doc.key,
-    originalKey: original?.key ?? null,
-    size: doc.size
-  });
-  if (input.stamps.length)
-    await context.db.batch(
+  const arrived: string[] = [];
+  const finish = async (upload: string) => {
+    const file = await finishUpload(context, me, { ...target, id: upload });
+    arrived.push(file.key);
+    return file;
+  };
+  try {
+    const both = await Promise.allSettled([
+      finish(input.docUpload),
+      input.originalUpload ? finish(input.originalUpload) : null
+    ]);
+    const [doc, original] = both.map((result) => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    }) as [{ key: string; size: number }, { key: string } | null];
+    await insertWorkbook(
+      context,
+      me,
+      {
+        ...input,
+        // The folder may be gone since the upload started.
+        folderId: inFolder?.id ?? null,
+        key: doc.key,
+        originalKey: original?.key ?? null,
+        size: doc.size
+      },
       input.stamps.map((s) =>
         context.db.insert(stamp).values({
           ...s,
-          id: newId(),
           workbookId: id,
           approverId: null,
           requestedAt: new Date(s.requestedAt),
           stampedAt: s.stampedAt === null ? null : new Date(s.stampedAt)
         })
-      ) as never
+      )
     );
+  } catch (error) {
+    // The next try sends them again.
+    await dropUnused(context, arrived);
+    throw error;
+  }
   return { id };
 }
 
@@ -303,15 +348,17 @@ async function insertWorkbook(
   context: Context,
   me: Me,
   input: {
+    id?: string;
     workspaceId: string;
     folderId: string | null;
     name: string;
     key: string;
     originalKey: string | null;
     size: number;
-  }
+  },
+  more: unknown[] = []
 ): Promise<string> {
-  const id = newId();
+  const id = input.id ?? newId();
   const now = new Date(context.now());
   await context.db.batch([
     context.db.insert(workbook).values({
@@ -337,7 +384,8 @@ async function insertWorkbook(
       hour: Math.floor(now.getTime() / HOUR),
       savedBy: me.name,
       createdAt: now
-    })
+    }),
+    ...(more as [])
   ]);
   return id;
 }
@@ -355,6 +403,7 @@ export async function copyWorkbook(
   );
   const id = await insertWorkbook(context, me, {
     ...from,
+    id: undefined,
     name: `${from.name.slice(0, 110)} (copy)`
   });
   await copyStamps(context, from.id, id);

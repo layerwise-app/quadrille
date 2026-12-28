@@ -5,13 +5,9 @@ import {
   startWorkbook
 } from '~/server/functions';
 import { cleanDoc } from '~/workbook/clean';
-import {
-  packDoc,
-  unpackDoc,
-  type StoredWorkbook,
-  type WorkbookDoc
-} from '~/workbook/doc';
+import { unpackDoc, type StoredWorkbook } from '~/workbook/doc';
 import type { Stamp } from '~/workbook/stamps';
+import type { Arrival } from './local-store';
 import { download, send } from './transfer';
 
 /** Workbooks in a workspace: contents go straight to storage, compressed. */
@@ -34,30 +30,31 @@ export const memberUrl =
 export const sharedUrl = (token: string) => (part: 'doc' | 'original') =>
   `/api/shared/${token}?part=${part}`;
 
-/** Puts a workbook into a workspace and returns its ID there. */
-export async function addToWorkspace(
-  workspaceId: string,
-  folderId: string | null,
-  name: string,
-  doc: WorkbookDoc | Uint8Array,
-  original: Uint8Array | null
-): Promise<string> {
-  const packed = doc instanceof Uint8Array ? doc : await packDoc(doc);
-  const stamps =
-    doc instanceof Uint8Array ? (await unpackDoc(doc)).stamps : doc.stamps;
+/**
+ * Uploads a workbook that this browser made. Null when the workspace has it
+ * already, from a try whose answer got lost.
+ */
+export async function sendArrival(
+  arrival: Arrival
+): Promise<{ made: { name: string } | null }> {
+  const { id, workspaceId, folderId, name, doc, original } = arrival;
+  const { stamps } = await unpackDoc(doc);
   const started = await startWorkbook({
     data: {
+      id,
       workspaceId,
-      size: packed.length,
+      size: doc.length,
       originalSize: original?.length ?? null
     }
   });
+  if (started.made) return { made: started.made };
   await Promise.all([
-    send(started.doc, packed),
+    send(started.doc, doc),
     started.original && original ? send(started.original, original) : null
   ]);
-  const { id } = await finishWorkbook({
+  await finishWorkbook({
     data: {
+      id,
       workspaceId,
       folderId,
       name,
@@ -66,7 +63,7 @@ export async function addToWorkspace(
       stamps: stamps.map((stamp) => ({ ...stamp, approverId: undefined }))
     }
   });
-  return id;
+  return { made: null };
 }
 
 export async function sendSave(

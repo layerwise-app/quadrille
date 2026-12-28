@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppFrame } from '~/components/app-frame';
 import { ConfirmEmail } from '~/components/confirm-email';
 import { Button } from '~/components/ui/button';
-import { keepInWorkspace } from '~/files/keep';
+import type { ArrivalState } from '~/files/arrivals';
 import { listLocal, type LocalSummary } from '~/files/local-store';
+import { useArrivals } from '~/files/use-arrivals';
 import { dateTime, fileSize } from '~/lib/format';
+import { cn } from '~/lib/utils';
 import { config } from '~/quadrille.config';
 import { seo } from '~/utils/seo';
 
@@ -16,8 +18,8 @@ export const Route = createFileRoute('/dashboard/keep')({
 });
 
 type Progress =
-  | { is: 'uploading' }
-  | { is: 'done'; id: string }
+  /** On its way, under the ID it has in the workspace */
+  | { is: 'sent'; id: string }
   | { is: 'failed'; message: string };
 
 /** After signing up: each workbook is uploaded only when it's asked for. */
@@ -30,17 +32,39 @@ function KeepPage() {
     listLocal().then(setList, () => setList([]));
   }, []);
 
+  const arrivals = useArrivals(user.id);
+
+  const starting = useRef(new Set<string>());
   const upload = async (id: string) => {
+    if (starting.current.has(id)) return;
+    starting.current.add(id);
     const set = (next: Progress) => setProgress((p) => ({ ...p, [id]: next }));
-    set({ is: 'uploading' });
     try {
-      set({ is: 'done', id: await keepInWorkspace(id, workspace.id) });
+      const { arriveFromLocal } = await import('~/files/arrivals');
+      const target = { userId: user.id, workspaceId: workspace.id };
+      set({ is: 'sent', id: await arriveFromLocal(id, target) });
     } catch (error) {
       set({
         is: 'failed',
         message: `${error instanceof Error ? error.message : 'The upload didn’t work.'} It’s still in this browser.`
       });
     }
+    starting.current.delete(id);
+  };
+  /** What the line under the name says, and whether it's bad news */
+  const told = (book: LocalSummary): [string, boolean] => {
+    const now = progress[book.id];
+    if (!now) return [`${fileSize(book.size)}, changed ${dateTime(book.updatedAt)}`, false];
+    if (now.is === 'failed') return [now.message, true];
+    const state: ArrivalState | undefined = arrivals.find((a) => a.id === now.id);
+    if (state?.status === 'done') return [`Moved to ${workspace.name}`, false];
+    if (state?.status === 'kept-here')
+      return ['It couldn’t go into the workspace, so it’s still only in this browser.', true];
+    if (state?.status === 'failed')
+      return [`${state.message} It’s kept in this browser and tried again.`, true];
+    if (state?.status === 'offline')
+      return ['You’re offline. It’s uploaded when the connection is back.', true];
+    return ['Uploading. You can open it already.', false];
   };
   const canUpload = workspace.role !== 'viewer';
 
@@ -67,6 +91,10 @@ function KeepPage() {
         <ul className='border-b text-sm'>
           {list.map((book) => {
             const now = progress[book.id];
+            const [text, isBad] = told(book);
+            const isLocal =
+              now?.is === 'sent' &&
+              arrivals.some((a) => a.id === now.id && a.status === 'kept-here');
             return (
               <li
                 key={book.id}
@@ -75,25 +103,18 @@ function KeepPage() {
                 <div className='min-w-48 flex-1'>
                   <p className='truncate font-medium'>{book.name}</p>
                   <p
-                    className={
-                      now?.is === 'failed'
-                        ? 'text-[13px] text-destructive'
-                        : 'text-[13px] text-soft'
-                    }
+                    className={cn('text-[13px]', isBad ? 'text-destructive' : 'text-soft')}
                     role={now ? 'status' : undefined}
                   >
-                    {now?.is === 'failed'
-                      ? now.message
-                      : now?.is === 'done'
-                        ? `Moved to ${workspace.name}`
-                        : now?.is === 'uploading'
-                          ? 'Uploading'
-                          : `${fileSize(book.size)}, changed ${dateTime(book.updatedAt)}`}
+                    {text}
                   </p>
                 </div>
-                {now?.is === 'done' ? (
+                {now?.is === 'sent' ? (
                   <Button asChild variant='outline' size='sm'>
-                    <Link to='/dashboard/w/$id' params={{ id: now.id }}>
+                    <Link
+                      to={isLocal ? '/sheet/$id' : '/dashboard/w/$id'}
+                      params={{ id: now.id }}
+                    >
                       Open
                     </Link>
                   </Button>
@@ -105,11 +126,7 @@ function KeepPage() {
                       </Link>
                     </Button>
                     {canUpload ? (
-                      <Button
-                        size='sm'
-                        disabled={now?.is === 'uploading'}
-                        onClick={() => void upload(book.id)}
-                      >
+                      <Button size='sm' onClick={() => void upload(book.id)}>
                         Upload
                       </Button>
                     ) : null}

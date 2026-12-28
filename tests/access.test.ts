@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newOwnId } from '~/lib/ids';
 import * as stamps from '~/server/stamps';
 import * as workbooks from '~/server/workbooks';
 import * as workspaces from '~/server/workspaces';
@@ -11,6 +12,7 @@ describe('somebody outside a workspace', () => {
   it('learns nothing through any function, not even that a workbook exists', async () => {
     const { server, ana, ben, home, id } = await twoWorkspaces();
     const c = server.context;
+    const own = await newOwnId(ben.id);
     const { versions } = await workbooks.listVersions(c, ana, { id });
     const folder = await workspaces.createFolder(c, ana, { workspaceId: home, name: 'Quotes' });
     const stamp = await stamps.requestStamp(c, ana, { id, sheetId: 's', range, rangeName: 'A1', approverId: null });
@@ -43,7 +45,7 @@ describe('somebody outside a workspace', () => {
       () => stamps.approveStamp(c, ben, { id: target, stampId: stamp.id, revision: 1, fingerprint: 'x' }),
       () => stamps.removeStamp(c, ben, { id: target, stampId: stamp.id }),
       () => workbooks.listWorkbooks(c, ben, { workspaceId: place, view: 'all', folderId: null, search: '', sort: 'name', direction: 'asc', page: 0 }),
-      () => workbooks.startWorkbook(c, ben, { workspaceId: place, size: 5, originalSize: null }),
+      () => workbooks.startWorkbook(c, ben, { id: own, workspaceId: place, size: 5, originalSize: null }),
       () => workspaces.listMembers(c, ben, { workspaceId: place }),
       () => workspaces.renameWorkspace(c, ben, { workspaceId: place, name: 'Mine' }),
       () => workspaces.deleteWorkspace(c, ben, { workspaceId: place, name: 'Ana’s workspace' }),
@@ -102,6 +104,7 @@ describe('a viewer', () => {
     const c = server.context;
     await join(server, ana, home, ben, 'viewer', true);
     expect(await contents(server, ben, id)).toBe('version 1');
+    const own = await newOwnId(ben.id);
     const { versions } = await workbooks.listVersions(c, ben, { id });
     const stamp = await stamps.requestStamp(c, ana, { id, sheetId: 's', range, rangeName: 'A1', approverId: null });
     const upload = await workbooks.startSave(c, ana, { id, size: 4 });
@@ -110,8 +113,8 @@ describe('a viewer', () => {
     const attempts = [
       () => workbooks.startSave(c, ben, { id, size: 5 }),
       () => workbooks.finishSave(c, ben, { ...saving, upload: upload.id }),
-      () => workbooks.startWorkbook(c, ben, { workspaceId: home, size: 5, originalSize: null }),
-      () => workbooks.finishWorkbook(c, ben, { workspaceId: home, folderId: null, name: 'x', docUpload: upload.id, originalUpload: null, stamps: [] }),
+      () => workbooks.startWorkbook(c, ben, { id: own, workspaceId: home, size: 5, originalSize: null }),
+      () => workbooks.finishWorkbook(c, ben, { id: own, workspaceId: home, folderId: null, name: 'x', docUpload: upload.id, originalUpload: null, stamps: [] }),
       () => workbooks.takePen(c, ben, { id, penToken: null }),
       () => workbooks.askForPen(c, ben, { id }),
       () => workbooks.nameVersion(c, ben, { id, name: 'x' }),

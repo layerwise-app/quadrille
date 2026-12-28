@@ -38,6 +38,7 @@ import '@univerjs/preset-sheets-note/lib/index.css';
 import '@univerjs/preset-sheets-sort/lib/index.css';
 import '@univerjs/preset-sheets-table/lib/index.css';
 import '~/styles/editor.css';
+import { NEW_TABLE_STYLE } from '~/xlsx/table-styles';
 import { functionDescriptions, functionExecutors } from './custom-functions';
 import { matchTableButtons } from './table-buttons';
 import { editorTheme } from './theme';
@@ -139,16 +140,25 @@ function reword<T>(words: T): T {
   ) as T;
 }
 
-/** A table's name tag covers the cells above it, so it isn't drawn. */
-function withoutTableTags(preset: IPreset): IPreset {
+/**
+ * A table's name tag covers the cells above it, so it isn't drawn. Table
+ * styles are drawn by this app, so a new table starts with 1 of Excel's names
+ * and no look from Univer.
+ */
+function withOwnTables(preset: IPreset): IPreset {
   return {
     ...preset,
     plugins: preset.plugins.map((entry) => {
       const plugin = Array.isArray(entry) ? entry[0] : entry;
-      return (plugin as { pluginName?: string }).pluginName ===
-        'SHEET_TABLE_UI_PLUGIN'
-        ? ([plugin, { hideAnchor: true }] as typeof entry)
-        : entry;
+      const name = (plugin as { pluginName?: string }).pluginName;
+      if (name === 'SHEET_TABLE_UI_PLUGIN')
+        return [plugin, { hideAnchor: true }] as typeof entry;
+      if (name === 'SHEET_TABLE_PLUGIN')
+        return [
+          plugin,
+          { userThemes: [{ name: NEW_TABLE_STYLE, style: {} }], defaultThemeIndex: 0 }
+        ] as typeof entry;
+      return entry;
     })
   };
 }
@@ -221,7 +231,7 @@ export function mountUniver(
       UniverSheetsHyperLinkPreset(),
       UniverSheetsNotePreset(),
       UniverSheetsSortPreset(),
-      withoutTableTags(UniverSheetsTablePreset())
+      withOwnTables(UniverSheetsTablePreset())
     ]
   });
 }

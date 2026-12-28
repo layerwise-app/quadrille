@@ -11,6 +11,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AppFrame } from '~/components/app-frame';
+import { arrivalText } from '~/components/save-status';
 import { ConfirmEmail } from '~/components/confirm-email';
 import { NameDialog, SureDialog } from '~/components/small-dialogs';
 import { Button } from '~/components/ui/button';
@@ -24,6 +25,8 @@ import {
   MenuTrigger
 } from '~/components/ui/menu';
 import { useFilePicker } from '~/files/opening';
+import type { ArrivalState } from '~/files/arrivals';
+import { useArrivals } from '~/files/use-arrivals';
 import { useWorkspaceFiles } from '~/files/use-workspace-files';
 import { count, dateTime, recent } from '~/lib/format';
 import { cn } from '~/lib/utils';
@@ -88,6 +91,7 @@ function WorkbooksPage() {
   const queries = useQueryClient();
   const canEdit = workspace.role !== 'viewer';
   const { create } = useWorkspaceFiles(
+    user.id,
     canEdit ? workspace.id : null,
     search.folder ?? null
   );
@@ -95,6 +99,10 @@ function WorkbooksPage() {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [typed, setTyped] = useState(search.q ?? '');
   const [here, setHere] = useState(0);
+  // Files that are still uploaded, above those the server knows.
+  const arrivals = useArrivals(user.id).filter((a) => a.workspaceId === workspace.id);
+  const arrived = arrivals.filter((a) => a.status === 'done').length;
+  const kept = arrivals.filter((a) => a.status === 'kept-here').length;
 
   const sort = search.sort ?? 'updated';
   const direction = search.dir ?? (sort === 'updated' ? 'desc' : 'asc');
@@ -139,7 +147,13 @@ function WorkbooksPage() {
       .then(({ listLocal }) => listLocal())
       .then((found) => setHere(found.length))
       .catch(() => {});
-  }, []);
+  }, [kept]);
+
+  useEffect(() => {
+    if (!arrived) return;
+    void queries.invalidateQueries({ queryKey: ['workbooks'] });
+    void queries.invalidateQueries({ queryKey: ['folders'] });
+  }, [arrived, queries]);
 
   const act = async (what: () => Promise<unknown>, done?: string) => {
     try {
@@ -180,6 +194,18 @@ function WorkbooksPage() {
         ? 'Starred'
         : (folder?.name ?? 'All workbooks');
   const rows = list.data?.rows ?? [];
+  const arriving = arrivals.filter(
+    (a) =>
+      // An arrived one stays until a newer list shows it.
+      (a.status === 'done'
+        ? list.dataUpdatedAt < a.arrivedAt! && !rows.some((r) => r.id === a.id)
+        : a.status !== 'kept-here') &&
+      view === 'all' &&
+      (input.search
+        ? a.name.toLowerCase().includes(input.search.trim().toLowerCase())
+        : !input.folderId || a.folderId === input.folderId) &&
+      input.page === 0
+  );
   const total = list.data?.total ?? 0;
   const pageSize = list.data?.pageSize ?? config.lists.pageSize;
   const page = input.page;
@@ -381,6 +407,14 @@ function WorkbooksPage() {
                   </tr>
                 ))
               : null}
+            {arriving.map((a) => (
+              <ArrivingRow
+                key={a.id}
+                arrival={a}
+                folder={folders.data?.find((f) => f.id === a.folderId)?.name}
+                owner={user.name}
+              />
+            ))}
             {rows.map((row) => (
               <WorkbookRow
                 key={row.id}
@@ -400,7 +434,7 @@ function WorkbooksPage() {
           Loading workbooks
         </p>
       ) : null}
-      {list.isSuccess && rows.length === 0 ? (
+      {list.isSuccess && rows.length + arriving.length === 0 ? (
         <Empty
           view={view}
           searching={!!search.q}
@@ -547,6 +581,77 @@ function SortHead({
         {on ? <Arrow className='size-3' /> : null}
       </button>
     </th>
+  );
+}
+
+/** A workbook that opens from this browser while it's uploaded */
+function ArrivingRow({
+  arrival,
+  folder,
+  owner
+}: {
+  arrival: ArrivalState;
+  folder: string | undefined;
+  owner: string;
+}) {
+  const { id, name, status } = arrival;
+  const [text, title] = arrivalText(arrival);
+  const isStuck = status === 'failed' || status === 'offline';
+  return (
+    <tr className='h-8 hover:bg-wash max-sm:h-11'>
+      <td />
+      <td className='px-2'>
+        <Link
+          to='/dashboard/w/$id'
+          params={{ id }}
+          preload={false}
+          className='block truncate py-1 font-medium hover:underline hover:underline-offset-3'
+        >
+          {name}
+        </Link>
+      </td>
+      <td className='truncate px-2 text-soft max-lg:hidden'>{folder}</td>
+      <td className='truncate px-2 text-soft max-md:hidden'>{owner}</td>
+      <td className={cn('truncate px-2', isStuck ? 'text-destructive' : 'text-soft')}>
+        <span role='status' title={title}>
+          {text}
+        </span>
+      </td>
+      <td>
+        {isStuck ? (
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant='ghost' size='icon' aria-label={`Actions for ${name}`}>
+                <EllipsisIcon />
+              </Button>
+            </MenuTrigger>
+            <MenuContent align='end' className='max-w-72'>
+              <p className='px-3 py-1.5 text-soft'>{title}</p>
+              <MenuLine />
+              <MenuItem
+                onSelect={() =>
+                  void import('~/files/arrivals').then((m) => m.retryArrival(id))
+                }
+              >
+                Try again now
+              </MenuItem>
+              <MenuItem
+                onSelect={() =>
+                  void import('~/files/arrivals')
+                    .then((m) => m.keepHere(id))
+                    .then(
+                      () => toast(`“${name}” is only in this browser now.`),
+                      () => toast('This browser is out of space.')
+                    )
+                }
+              >
+                Keep it only in this browser
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        ) : null}
+      </td>
+    </tr>
   );
 }
 

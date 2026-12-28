@@ -18,3 +18,30 @@ export function newToken(): string {
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 }
+
+/**
+ * An ID a browser gives to a workbook it makes. The last part comes from the
+ * person, so nobody can ask for the ID of somebody else's workbook and learn
+ * from the answer that it exists.
+ */
+export async function newOwnId(userId: string): Promise<string> {
+  const id = newId();
+  return `${id}-${await ownerMark(id, userId)}`;
+}
+export async function isOwnId(id: string, userId: string): Promise<boolean> {
+  const [random = '', mark, ...rest] = id.split('-');
+  return (
+    /^[0-9a-z]{14}$/.test(random) &&
+    !rest.length &&
+    mark === (await ownerMark(random, userId))
+  );
+}
+async function ownerMark(id: string, userId: string): Promise<string> {
+  const hash = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`${id} ${userId}`)
+  );
+  return Array.from(new Uint8Array(hash, 0, 8), (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('');
+}

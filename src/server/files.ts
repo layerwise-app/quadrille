@@ -126,19 +126,24 @@ export async function dropUnused(
   }
 }
 
-/** Removes uploads that were started and never finished. */
+/** Removes uploads that were never finished, and files that did arrive. */
 export async function dropOldUploads(
   context: Context,
   workspaceId: string
 ): Promise<void> {
-  await context.db
+  const old = await context.db
     .delete(upload)
     .where(
       and(
         eq(upload.workspaceId, workspaceId),
         lt(upload.createdAt, new Date(context.now() - 24 * HOUR))
       )
-    );
+    )
+    .returning({ key: upload.key });
+  await dropUnused(
+    context,
+    old.map((u) => u.key)
+  );
 }
 
 export async function deleteWorkspaceFiles(

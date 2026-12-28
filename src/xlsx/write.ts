@@ -4,6 +4,7 @@ import {
   cellLink,
   cellRuns,
   cellStyle,
+  filteredRows,
   plainValue,
   runsKey,
   sameFormula,
@@ -11,18 +12,31 @@ import {
   sharedMasters,
 } from './cells';
 import { dayOf, showFormula, showValue } from './display';
+import {
+  allowedSheetName,
+  MAX_COLUMN_WIDTH,
+  MAX_LINK,
+  MAX_ROW_HEIGHT,
+  MAX_TEXT,
+  nameProblem,
+  sheetNameProblem,
+  validationProblem
+} from './excel-rules';
+import { formulaProblem } from './formula-check';
 import { canSpill, functionNames, storedFormula } from './functions-out';
 import { anchorBox, EMU, pixelsToPoints, pixelsToWidth } from './geometry';
 import { OfficePackage, type SheetPart } from './package';
 import {
   cellName,
   columnName,
+  intersects,
   parseCell,
   parseRange,
   parseSqref,
   quoteSheet,
   rangeName,
   refRange,
+  renameSheetInFormula,
   tokenize,
   type Range,
   type StructuralOp
@@ -44,6 +58,7 @@ import {
   StyleWriter,
   styleKey
 } from './styles';
+import { NO_TABLE_STYLE, tableFlags, tableLooksOf, writtenStyle } from './table-styles';
 import { mapNoteShapes, unshare, WorkbookStructure } from './structure';
 import {
   RESOURCE,
@@ -64,7 +79,8 @@ import {
   type Snapshot,
   type Table,
   type TableFilter,
-  type Tables
+  type Tables,
+  writeResource
 } from './types';
 import { decodeXml, encodeAttr, encodeText, type XmlNode, xml } from './xml';
 import { Zip } from './zip';
@@ -150,6 +166,7 @@ class Writer {
   }
 
   run(): WriteResult {
+    this.input = { ...this.input, snapshot: this.withAllowedNames() };
     const { snapshot, ops, original } = this.input;
     const isNew = !original;
     const had = new Set(this.structure.sheets.map((s) => s.id));
@@ -206,6 +223,78 @@ class Writer {
       valuesOnly: this.valuesOnly,
       recalculated: this.recalculated
     };
+  }
+
+  /**
+   * The editor stops sheet names that Excel doesn't take. If 1 gets here all
+   * the same, it's changed in the file, and so are the formulas that use it.
+   */
+  private withAllowedNames(): Snapshot {
+    const { snapshot } = this.input;
+    const before = new Map(this.structure.sheets.map((s) => [s.id, s.name]));
+    const names: string[] = [];
+    const renamed: [from: string, to: string, id: string][] = [];
+    for (const id of snapshot.sheetOrder) {
+      const name = snapshot.sheets[id]?.name;
+      if (name === undefined) continue;
+      const next =
+        before.get(id) === name || !sheetNameProblem(name, names)
+          ? name
+          : allowedSheetName(name, [
+              ...names,
+              ...snapshot.sheetOrder.map((o) => snapshot.sheets[o]?.name ?? '')
+            ]);
+      if (next !== name) renamed.push([name, next, id]);
+      names.push(next);
+    }
+    if (!renamed.length) return snapshot;
+    const map = (formula: string) =>
+      renamed.reduce((f, [from, to]) => renameSheetInFormula(f, from, to), formula);
+    const sheets = Object.fromEntries(
+      Object.entries(snapshot.sheets).map(([id, sheet]) => {
+        const cellData: Sheet['cellData'] = {};
+        for (const [r, row] of Object.entries(sheet.cellData))
+          cellData[Number(r)] = Object.fromEntries(
+            Object.entries(row).map(([c, cell]) => [
+              c,
+              cell?.f ? { ...cell, f: map(cell.f) } : cell
+            ])
+          );
+        const name = renamed.find(([, , sheetId]) => sheetId === id)?.[1];
+        return [id, { ...sheet, cellData, name: name ?? sheet.name }];
+      })
+    );
+    const out: Snapshot = { ...snapshot, sheets };
+    const defined = readResource<DefinedName>(snapshot, RESOURCE.names);
+    writeResource(
+      out,
+      RESOURCE.names,
+      Object.fromEntries(
+        Object.entries(defined).map(([id, name]) => [
+          id,
+          { ...name, formulaOrRefString: map(name.formulaOrRefString ?? '') }
+        ])
+      )
+    );
+    return out;
+  }
+
+  /** Notes something that was left out of the file, and why. */
+  private leftOut(
+    sheetId: string,
+    kind: Change['kind'],
+    ref: string,
+    what: string,
+    why: string
+  ): void {
+    this.add({
+      sheetId,
+      sheetName: this.input.snapshot.sheets[sheetId]?.name ?? 'Workbook',
+      ref,
+      kind,
+      before: what,
+      after: `Left out of the file: ${why}`
+    });
   }
 
   private add(change: Omit<Change, 'id'>): void {
@@ -375,6 +464,12 @@ class Writer {
           formulaB !== undefined &&
           this.custom.size > 0 &&
           functionNames(formulaB).some((n) => this.custom.has(n));
+        // A formula Excel can't read would make it repair the file.
+        const isUnread =
+          !isCustom &&
+          formulaB !== undefined &&
+          !sameFormula(formulaA, formulaB, now.name) &&
+          !!formulaProblem(formulaB);
         const plainText = !formulaA && !formulaB;
         const changedFormula = !sameFormula(formulaA, formulaB, now.name);
         const changedValue = !samePlain(valueA, valueB);
@@ -402,9 +497,17 @@ class Writer {
         } else if (edited || changedText) {
           prepare();
           const xf = this.formatFor(data, old, r, c, styleB);
-          this.writeCell(part, data, r, c, b, isCustom ? undefined : formulaB, xf);
+          this.writeCell(
+            part,
+            data,
+            r,
+            c,
+            b,
+            isCustom || isUnread ? undefined : formulaB,
+            xf
+          );
           this.edited.push({ sheet: part.id, row: r, column: c });
-          if (formulaA || (formulaB && !isCustom)) this.formulasChanged = true;
+          if (formulaA || (formulaB && !isCustom && !isUnread)) this.formulasChanged = true;
           this.add({
             sheetId: part.id,
             sheetName: now.name,
@@ -415,11 +518,15 @@ class Writer {
                 ? 'formula'
                 : 'value',
             before: oldText,
-            after: isCustom ? `${showValue(valueB, styleB)} from ${newText}` : newText,
+            after: isCustom
+              ? `${showValue(valueB, styleB)} from ${newText}`
+              : isUnread
+                ? `${showValue(valueB, styleB)}, because Excel can’t read ${newText.slice(0, 80)}`
+                : newText,
             revert: { type: 'cell', row: r, column: c, cell: this.detached(a) }
           });
           continue;
-        } else if (formulaB && changedValue && b) {
+        } else if (formulaB && !isUnread && changedValue && b) {
           this.stale.push({
             sheet: part,
             row: r,
@@ -591,8 +698,20 @@ class Writer {
             endColumn: column
           }
         : undefined);
-    const attrs = spill ? ` t="array" ref="${rangeName(spill)}"` : '';
+    const attrs = spill
+      ? ` t="array" ref="${rangeName(this.allowedSpill(part.id, spill, row, column))}"`
+      : '';
     raw.inner = `<${p}f${attrs}>${encodeText(storedFormula(formula))}</${p}f>${result.xml}`;
+  }
+
+  /** In a table or over merged cells, Excel allows no array of many cells. */
+  private allowedSpill(id: string, spill: Range, row: number, column: number): Range {
+    const { snapshot } = this.input;
+    const tables = readResource<Tables>(snapshot, RESOURCE.tables)[id]?.tables ?? [];
+    const blocked = [...tables.map((t) => t.range), ...(snapshot.sheets[id]?.mergeData ?? [])];
+    return blocked.some((range) => intersects(range, spill))
+      ? { startRow: row, endRow: row, startColumn: column, endColumn: column }
+      : spill;
   }
 
   /** Overwriting an array formula frees the cells it filled. */
@@ -628,7 +747,7 @@ class Writer {
         : { xml: '' };
     if (value.type === 'b')
       return { type: 'b', xml: `<${p}v>${value.value}</${p}v>` };
-    const text = String(value.value);
+    const text = String(value.value).slice(0, MAX_TEXT);
     if (
       isFormula &&
       /^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NUM!|NULL!|SPILL!|CALC!)$/.test(text)
@@ -810,7 +929,7 @@ class Writer {
       if (!resized && !hidden && !styled) continue;
       const node = columnNode(root, c, defaults);
       if (resized) {
-        node.set('width', pixelsToWidth(widthB));
+        node.set('width', Math.min(255, pixelsToWidth(Math.min(widthB, MAX_COLUMN_WIDTH))));
         node.set('customWidth', 1);
       }
       if (hidden) node.set('hidden', b.hd ? 1 : undefined);
@@ -841,19 +960,10 @@ class Writer {
     }
   }
 
-  private filteredRows(snapshot: Snapshot, id: string): Set<number> {
-    const filter = readResource<Filter>(snapshot, RESOURCE.filters)[id];
-    const tables = readResource<Tables>(snapshot, RESOURCE.tables)[id];
-    return new Set([
-      ...(filter?.cachedFilteredOut ?? []),
-      ...(tables?.tableFilteredOutRows ?? [])
-    ]);
-  }
-
   private syncRows(part: SheetPart, old: Sheet, now: Sheet): void {
     const data = this.structure.sheetData(part);
-    const outA = this.filteredRows(this.base, part.id);
-    const outB = this.filteredRows(this.input.snapshot, part.id);
+    const outA = filteredRows(this.base, part.id);
+    const outB = filteredRows(this.input.snapshot, part.id);
     const edited = new Set(
       this.edited.filter((e) => e.sheet === part.id).map((e) => e.row)
     );
@@ -881,7 +991,11 @@ class Writer {
       if (hiddenA !== hiddenB)
         row.attrs = setAttribute(row.attrs, 'hidden', hiddenB ? 1 : undefined);
       if (resized) {
-        row.attrs = setAttribute(row.attrs, 'ht', pixelsToPoints(heightB));
+        row.attrs = setAttribute(
+          row.attrs,
+          'ht',
+          pixelsToPoints(Math.min(heightB, MAX_ROW_HEIGHT))
+        );
         row.attrs = setAttribute(row.attrs, 'customHeight', custom ? 1 : undefined);
       }
       this.wrote = true;
@@ -912,7 +1026,24 @@ class Writer {
     const root = this.structure.root(part);
     const a = new Map((old.mergeData ?? []).map((m) => [rangeName(m), m]));
     const b = new Map((now.mergeData ?? []).map((m) => [rangeName(m), m]));
-    const added = [...b].filter(([key]) => !a.has(key));
+    const tables =
+      readResource<Tables>(this.input.snapshot, RESOURCE.tables)[part.id]?.tables ?? [];
+    const added = [...b].filter(([key, range]) => {
+      if (a.has(key)) return false;
+      const table = tables.find((t) => intersects(t.range, range));
+      const other = [...b].find(([k, m]) => k < key && intersects(m, range));
+      if (!table && !other) return true;
+      this.leftOut(
+        part.id,
+        'style',
+        key,
+        'Merged cells',
+        table
+          ? 'Excel doesn’t allow merged cells in a table'
+          : 'Excel doesn’t allow merged cells that overlap'
+      );
+      return false;
+    });
     const removed = [...a].filter(([key]) => !b.has(key));
     if (!added.length && !removed.length) return;
     this.wrote = true;
@@ -1108,12 +1239,22 @@ class Writer {
   }
 
   private syncConditionalFormats(part: SheetPart): void {
-    const [old = [], now = []] = this.resources<CfRule[]>(
+    const [old = [], all = []] = this.resources<CfRule[]>(
       RESOURCE.conditionalFormats,
       part.id
     );
     const key = (r: CfRule) =>
       `${rangesKey(r.ranges)}|${r.stopIfTrue}|${canonical(r.rule)}`;
+    const kept = new Set(old.map(key));
+    const now = all.filter((rule) => {
+      const problem =
+        typeof rule.rule.value === 'string' && rule.rule.value.startsWith('=')
+          ? formulaProblem(rule.rule.value)
+          : null;
+      if (!problem || kept.has(key(rule))) return true;
+      this.leftOut(part.id, 'rule', rangeName(rule.ranges[0]!), 'Conditional format', problem);
+      return false;
+    });
     if (old.map(key).join('\n') === now.map(key).join('\n')) return;
     this.wrote = true;
     const root = this.structure.root(part);
@@ -1197,11 +1338,18 @@ class Writer {
   }
 
   private syncValidation(part: SheetPart): void {
-    const [old = [], now = []] = this.resources<DvRule[]>(
+    const [old = [], all = []] = this.resources<DvRule[]>(
       RESOURCE.validation,
       part.id
     );
     const key = (r: DvRule) => dvRuleXml(r, '');
+    const kept = new Set(old.map(key));
+    const now = all.filter((rule) => {
+      const problem = validationProblem(rule);
+      if (!problem || !rule.ranges[0] || kept.has(key(rule))) return true;
+      this.leftOut(part.id, 'rule', rangeName(rule.ranges[0]), 'Validation rule', problem);
+      return false;
+    });
     const keysA = old.map(key).sort();
     const keysB = now.map(key).sort();
     if (keysA.join('\n') === keysB.join('\n')) return;
@@ -1362,7 +1510,8 @@ class Writer {
         // =HYPERLINK() makes its own link; it isn't one of the sheet's.
         if (cell?.f || cell?.si) continue;
         const url = cellLink(cell);
-        if (url && safeUrl(url)) out.set(cellName(Number(r), Number(c)), url);
+        if (url && url.length <= MAX_LINK && safeUrl(url))
+          out.set(cellName(Number(r), Number(c)), url);
       }
     return out;
   }
@@ -1570,17 +1719,22 @@ class Writer {
         continue;
       }
       if (after.name !== before.name) {
-        node.set('name', after.name);
-        node.set('displayName', after.name);
-        line(after, before.name, after.name);
+        const name = this.allowedTableName(after.name, node);
+        node.set('name', name);
+        node.set('displayName', name);
+        line(after, before.name, name);
       }
-      if (rangeName(after.range) !== rangeName(before.range)) {
+      const changedRange = rangeName(after.range) !== rangeName(before.range);
+      const problem = changedRange && this.tableProblem(part, after, rel.target);
+      if (problem)
+        this.leftOut(part.id, 'table', rangeName(after.range), `New size of ${after.name}`, problem);
+      else if (changedRange) {
         this.resizeTable(node, before, after);
         line(after, rangeName(before.range), `Table now ${rangeName(after.range)}`);
       }
       const styleA = before.options?.tableStyleId;
       const styleB = after.options?.tableStyleId;
-      if (styleB && styleB !== styleA && styleB.startsWith('TableStyle')) {
+      if (styleB && styleB !== styleA && writtenStyle(styleB) === styleB) {
         node.child('tableStyleInfo')?.set('name', styleB);
         line(after, 'Table style', styleB);
       }
@@ -1597,10 +1751,70 @@ class Writer {
     }
     for (const table of now.values()) {
       if (old.has(table.id)) continue;
+      const problem = this.tableProblem(part, table);
+      if (problem) {
+        this.leftOut(part.id, 'table', rangeName(table.range), `Table ${table.name}`, problem);
+        continue;
+      }
       const node = this.createTable(part, root, table);
       this.syncTableFilters(node, table, part.id);
       line(table, '', `Table ${table.name} added`);
     }
+  }
+
+  private get looks() {
+    return tableLooksOf(this.input.snapshot);
+  }
+
+  /** Tables made in this run, by part */
+  private made = new Set<string>();
+
+  private tableNames(): Set<string> {
+    const names = new Set<string>();
+    for (const part of this.pack.zip.names())
+      if (/tables\/[^/]+\.xml$/i.test(part))
+        names.add((this.pack.doc(part).root.get('displayName') ?? '').toLowerCase());
+    for (const { name } of Object.values(
+      readResource<DefinedName>(this.input.snapshot, RESOURCE.names)
+    ))
+      names.add(name.toLowerCase());
+    return names;
+  }
+
+  private allowedTableName(name: string, node?: XmlNode): string {
+    const taken = this.tableNames();
+    if (node) taken.delete((node.get('displayName') ?? '').toLowerCase());
+    let next = nameProblem(name)
+      ? `Table_${name.replace(/[^\p{L}\p{N}_.]/gu, '_')}`.slice(0, 240)
+      : name;
+    for (let n = 2; taken.has(next.toLowerCase()); n++) next = `${name}_${n}`;
+    return next;
+  }
+
+  /** Why a table can't stand where it is, going by what the file holds. */
+  private tableProblem(part: SheetPart, table: Table, own?: string): string | null {
+    const { range, options } = table;
+    const rows =
+      range.endRow -
+      range.startRow +
+      1 -
+      (options?.showHeader === false ? 0 : 1) -
+      (options?.showFooter ? 1 : 0);
+    if (rows < 1) return 'a table needs a row of data';
+    const root = this.structure.root(part);
+    const merges = root.child('mergeCells')?.elements('mergeCell') ?? [];
+    if (merges.some((m) => intersects(parseRange(m.get('ref') ?? 'A1'), range)))
+      return 'Excel doesn’t allow merged cells in a table';
+    const others = this.pack
+      .rels(part.part)
+      .filter((r) => r.type === 'table' && r.target !== own)
+      .map((r) => this.pack.doc(r.target).root.get('ref') ?? 'A1');
+    if (others.some((ref) => intersects(parseRange(ref), range)))
+      return 'Excel doesn’t allow a table on top of another';
+    const filter = root.child('autoFilter')?.get('ref');
+    return filter && intersects(parseRange(filter), range)
+      ? 'Excel doesn’t allow a table on a filtered range'
+      : null;
   }
 
   /** Writes the filters that changed, and says whether any did. */
@@ -1661,7 +1875,7 @@ class Writer {
     const sheet = snapshot.sheets[sheetId]!;
     const chosen =
       filter.filterType === 'manual' ? new Set((filter.values ?? []).map(String)) : null;
-    const hidden = this.filteredRows(snapshot, sheetId);
+    const hidden = filteredRows(snapshot, sheetId);
     const texts = new Set<string>(chosen ?? []);
     const days = new Set<string>();
     const column = table.range.startColumn + index;
@@ -1729,17 +1943,21 @@ class Writer {
       ...table.range,
       endRow: table.range.endRow - (totals ? 1 : 0)
     });
-    const style = table.options?.tableStyleId ?? '';
+    this.made.add(target);
+    const style = writtenStyle(table.options?.tableStyleId);
+    const flags = tableFlags(this.looks, table.id, style || NO_TABLE_STYLE);
+    const flag = (on: boolean) => (on ? 1 : 0);
+    const name = encodeAttr(this.allowedTableName(table.name));
     pack.add(
       target,
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="${id}" name="${encodeAttr(table.name)}" displayName="${encodeAttr(table.name)}" ref="${ref}"${header ? '' : ' headerRowCount="0"'}${totals ? ' totalsRowCount="1"' : ' totalsRowShown="0"'}>${header && table.options?.showAutoFilter !== false ? `<autoFilter ref="${filterRef}"/>` : ''}<tableColumns count="${table.columns.length}">${table.columns
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="${id}" name="${name}" displayName="${name}" ref="${ref}"${header ? '' : ' headerRowCount="0"'}${totals ? ' totalsRowCount="1"' : ' totalsRowShown="0"'}>${header && table.options?.showAutoFilter !== false ? `<autoFilter ref="${filterRef}"/>` : ''}<tableColumns count="${table.columns.length}">${table.columns
         .map(
           (c, i) =>
             `<tableColumn id="${i + 1}" name="${encodeAttr(c.displayName || `Column${i + 1}`)}"${c.totalsRowLabel ? ` totalsRowLabel="${encodeAttr(c.totalsRowLabel)}"` : ''}${c.totalsRowFunction ? ` totalsRowFunction="${encodeAttr(c.totalsRowFunction)}"` : ''}/>`
         )
         .join(
           ''
-        )}</tableColumns><tableStyleInfo name="${style.startsWith('TableStyle') ? encodeAttr(style) : 'TableStyleLight1'}" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`
+        )}</tableColumns><tableStyleInfo${style ? ` name="${encodeAttr(style)}"` : ''} showFirstColumn="${flag(flags.firstColumn)}" showLastColumn="${flag(flags.lastColumn)}" showRowStripes="${flag(flags.rowStripes)}" showColumnStripes="${flag(flags.columnStripes)}"/></table>`
     );
     pack.setContentType(
       target,
@@ -1775,6 +1993,7 @@ class Writer {
           e.column <= range.endColumn
       );
       const nodes = root.child('tableColumns')?.elements('tableColumn') ?? [];
+      const made = this.made.has(rel.target);
       nodes.forEach((node, i) => {
         const column = range.startColumn + i;
         const value = plainValue(sheet.cellData[range.startRow]?.[column]);
@@ -1783,15 +2002,26 @@ class Writer {
         const same =
           text.replace(/\s+/g, ' ').trim() ===
           stated.replace(/_x000a_/gi, ' ').replace(/\s+/g, ' ').trim();
-        if (same) {
+        if (
+          same &&
+          !taken.has(stated.toLowerCase()) &&
+          (value.type === 's' || (!made && !touched))
+        ) {
           taken.add(stated.toLowerCase());
           return;
         }
-        if (value.type !== '' && !touched && this.input.original && !node.isChanged)
+        if (
+          value.type !== '' &&
+          !touched &&
+          !made &&
+          this.input.original &&
+          !node.isChanged
+        )
           return;
         let name = text || stated || `Column${i + 1}`;
         for (let n = 2; taken.has(name.toLowerCase()); n++)
           name = `${text || 'Column'}${n}`;
+        name = name.slice(0, 255);
         taken.add(name.toLowerCase());
         node.set('name', name.replace(/\n/g, '_x000a_'));
         if (name !== text || value.type !== 's') {
@@ -1993,6 +2223,14 @@ class Writer {
         sameFormula(before.formulaOrRefString, after.formulaOrRefString)
       )
         continue;
+      const problem =
+        after &&
+        !before &&
+        (nameProblem(after.name) ?? formulaProblem(`=${after.formulaOrRefString.replace(/^=/, '')}`));
+      if (problem) {
+        this.leftOut('', 'name', '', `Name ${after.name}`, problem);
+        continue;
+      }
       this.wrote = true;
       this.formulasChanged = true;
       const node = find(id);

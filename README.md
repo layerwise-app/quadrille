@@ -10,6 +10,7 @@ An online spreadsheet that opens a real .xlsx file, lets you edit it, and gives 
 
 - **Opens .xlsx and .csv** in a worker, up to 15 MB and 300,000 cells. A receipt lists what came in, what is kept but can't be edited, and which formulas give another result than Excel saved.
 - **Writes changes into the original file.** Charts, pivot tables, themes, print settings, and parts the app doesn't know stay byte for byte. Before a download, each change is listed and can be put back.
+- **Keeps to Excel's rules.** What Excel would repair, such as merged cells in a table or a sheet name with `/`, is stopped with a message, and the writer checks again.
 - **Stamps.** A range can need approval. A stamp locks it, and a later change to anything it depends on marks the stamp as out of date.
 - **Workspaces** with Owners, Editors, and Viewers, folders, versions, and links that only allow looking. 1 person edits a workbook at a time and can hand over the pen.
 
@@ -63,7 +64,7 @@ The formula bar then suggests it as you type, with its description and arguments
 | --- | --- |
 | `src/xlsx` | Reads and writes .xlsx files. No browser or React code |
 | `src/editor` | The editor: Univer, its theme, the receipt, changes, stamps, and print |
-| `src/files` | Opening files in a worker, the browser's own storage, and uploads |
+| `src/files` | Opening files in a worker, the browser's own storage, and uploads (`arrivals.ts` for new workbooks) |
 | `src/functions` | Your own functions |
 | `src/workbook` | Stamps, charts, versions, and saving |
 | `src/server` | Every server function, and the checks on membership and roles |
@@ -73,6 +74,7 @@ The formula bar then suggests it as you type, with its description and arguments
 ## How it's stored
 
 - Without an account, workbooks are in the browser's IndexedDB. Nothing is sent.
+- With an account, a new workbook opens at once from the browser and is uploaded behind the sheet. It stays in IndexedDB until the workspace has all of it, and the next visit goes on with an upload that was cut off.
 - With an account, the database holds records, and private Storage holds contents and original files, compressed in the browser. Local preview and the published app use the same Storage.
 - Trash is emptied when a list is opened, 30 days after a workbook was deleted. There are no scheduled tasks.
 - A workspace sends at most 60 emails a day. In local preview, emails are in Email → Local and are never sent.

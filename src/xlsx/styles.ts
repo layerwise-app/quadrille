@@ -1,3 +1,4 @@
+import { isFormat } from './number-format';
 import { XmlNode, type XmlDoc, xml, encodeAttr } from './xml';
 import type { BorderSide, CellStyle, Color } from './types';
 
@@ -324,6 +325,21 @@ export class StyleTable {
     return Object.keys(out).length ? out : undefined;
   }
 
+  /** Lines between the cells of a table style's part */
+  innerLines(dxf: XmlNode): { v?: BorderSide; h?: BorderSide } | undefined {
+    const node = dxf.child('border');
+    const line = (name: string): BorderSide | undefined => {
+      const child = node?.child(name);
+      const s = BORDER.indexOf(child?.get('style') ?? 'none');
+      return child && s > 0
+        ? { s, cl: { rgb: this.color(child.child('color')) ?? '#000000' } }
+        : undefined;
+    };
+    const v = line('vertical');
+    const h = line('horizontal');
+    return v || h ? { ...(v && { v }), ...(h && { h }) } : undefined;
+  }
+
   private alignment(node: XmlNode | undefined): CellStyle {
     const style: CellStyle = {};
     if (!node) return style;
@@ -465,7 +481,7 @@ export function fontXml(style: CellStyle, p = '', nameTag = 'name'): string {
     (style.va && style.va > 1
       ? `<${p}vertAlign val="${style.va === 2 ? 'subscript' : 'superscript'}"/>`
       : '') +
-    (style.fs ? `<${p}sz val="${style.fs}"/>` : '') +
+    (style.fs ? `<${p}sz val="${Math.min(409, Math.max(1, style.fs))}"/>` : '') +
     colorXml('color', style.cl, p) +
     (style.ff ? `<${p}${nameTag} val="${encodeAttr(style.ff)}"/>` : '')
   );
@@ -572,7 +588,9 @@ export class StyleWriter {
       setPart(
         'numFmtId',
         'applyNumberFormat',
-        this.numberFormat(after.n?.pattern ?? 'General')
+        this.numberFormat(
+          after.n && isFormat(after.n.pattern) ? after.n.pattern : 'General'
+        )
       );
     if (ALIGN_KEYS.some((k) => changed.has(k))) {
       let node = xf.child('alignment');

@@ -99,10 +99,35 @@
   font-size: 13px !important;
 }
 
-/* Sheet tabs: the open one carries the margin line, not a shadow. */
+/*
+ * Sheet tabs. The open one is a sheet of paper with an ink bar on top and a
+ * border around it, so it stands out without its color. A tab's own color is
+ * a line below the open tab and fills the others.
+ */
 [data-u-comp='slide-tab-item'] {
-  box-shadow: none !important;
   border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+[data-u-comp='slide-tab-item'][aria-selected='true'] {
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+  box-shadow:
+    inset 0 3px var(--ink),
+    inset 0 0 0 1px var(--ink-soft) !important;
+  /* Heavier without getting wider, so that the tabs next to it stay put */
+  -webkit-text-stroke: 0.45px currentColor;
+}
+
+[data-u-comp='slide-tab-item']:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  [data-u-comp='slide-tab-item'][aria-selected='true'] {
+    border: 2px solid Highlight;
+  }
 }
 
 /* Off, but still readable. Dialogs and menus open outside the editor. */

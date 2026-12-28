@@ -1,10 +1,18 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
-import { cellLink, cellStyle, plainValue } from '~/xlsx/cells';
+import { cellLink, cellStyle, filteredRows, plainValue } from '~/xlsx/cells';
 import { showValue } from '~/xlsx/display';
 import { columnWidth, rowHeight } from '~/xlsx/geometry';
 import type { Range } from '~/xlsx/refs';
 import { safeUrl } from '~/xlsx/links';
-import type { BorderSide, CellStyle, Snapshot } from '~/xlsx/types';
+import { drawnTable, overTable, tableCellLooks, tableLooksOf } from '~/xlsx/table-styles';
+import {
+  readResource,
+  RESOURCE,
+  type BorderSide,
+  type CellStyle,
+  type Snapshot,
+  type Tables
+} from '~/xlsx/types';
 
 const LINE = ['', '1px solid', '1px solid', '1px dotted', '1px dashed', '1px dashed', '1px dashed', '3px double', '2px solid', '2px dashed', '2px dashed', '2px dashed', '2px dashed', '3px solid'];
 
@@ -61,6 +69,10 @@ export function usedRange(snapshot: Snapshot, sheetId: string): Range | null {
       endRow = Math.max(endRow, Number(r));
       endColumn = Math.max(endColumn, Number(c));
     }
+  for (const { range } of readResource<Tables>(snapshot, RESOURCE.tables)[sheetId]?.tables ?? []) {
+    endRow = Math.max(endRow, range.endRow);
+    endColumn = Math.max(endColumn, range.endColumn);
+  }
   return endRow < 0
     ? null
     : { startRow: 0, startColumn: 0, endRow, endColumn };
@@ -78,15 +90,35 @@ export function SheetTable({
     const sheet = snapshot.sheets[sheetId]!;
     const range = usedRange(snapshot, sheetId);
     if (!range) return null;
+    const filtered = filteredRows(snapshot, sheetId);
+    const isRowShown = (r: number) => !sheet.rowData?.[r]?.hd && !filtered.has(r);
+    const isColumnShown = (c: number) => !sheet.columnData?.[c]?.hd;
+    const looks = tableLooksOf(snapshot);
+    const tables = (
+      readResource<Tables>(snapshot, RESOURCE.tables)[sheetId]?.tables ?? []
+    ).flatMap((table) => {
+      const drawn = drawnTable(table, looks, { isRowShown, isColumnShown });
+      return drawn ? [tableCellLooks(drawn)] : [];
+    });
+    const normal = typeof sheet.defaultStyle === 'object' ? sheet.defaultStyle : null;
+    /** The cell's own look over its table's */
+    const styleAt = (r: number, c: number) => {
+      const own = cellStyle(sheet.cellData[r]?.[c], snapshot);
+      for (const table of tables) {
+        const look = table(r, c);
+        if (look) return overTable(own, look, normal ?? undefined);
+      }
+      return own;
+    };
     const covered = new Set<string>();
     const spans = new Map<string, { rows: number; columns: number }>();
     for (const m of sheet.mergeData ?? []) {
       let height = 0;
       let width = 0;
       for (let r = m.startRow; r <= m.endRow; r++)
-        if (!sheet.rowData?.[r]?.hd) height++;
+        if (isRowShown(r)) height++;
       for (let c = m.startColumn; c <= m.endColumn; c++)
-        if (!sheet.columnData?.[c]?.hd) width++;
+        if (isColumnShown(c)) width++;
       spans.set(`${m.startRow}:${m.startColumn}`, { rows: height, columns: width });
       for (let r = m.startRow; r <= Math.min(m.endRow, range.endRow); r++)
         for (let c = m.startColumn; c <= Math.min(m.endColumn, range.endColumn); c++)
@@ -94,14 +126,14 @@ export function SheetTable({
     }
     const columns: number[] = [];
     for (let c = 0; c <= range.endColumn; c++)
-      if (!sheet.columnData?.[c]?.hd) columns.push(c);
+      if (isColumnShown(c)) columns.push(c);
     const lines: number[] = [];
     for (let r = 0; r <= range.endRow && lines.length < MAX_ROWS; r++)
-      if (!sheet.rowData?.[r]?.hd) lines.push(r);
-    return { sheet, covered, spans, columns, lines };
+      if (isRowShown(r)) lines.push(r);
+    return { sheet, covered, spans, columns, lines, styleAt };
   }, [snapshot, sheetId]);
   if (!rows) return <p>This sheet is empty.</p>;
-  const { sheet, covered, spans, columns, lines } = rows;
+  const { sheet, covered, spans, columns, lines, styleAt } = rows;
   const width = columns.reduce((sum, c) => sum + columnWidth(sheet, c), 0);
   return (
     <table
@@ -121,7 +153,7 @@ export function SheetTable({
               if (covered.has(key)) return null;
               const cell = sheet.cellData[r]?.[c];
               const value = plainValue(cell);
-              const style = cellStyle(cell, snapshot);
+              const style = styleAt(r, c);
               const span = spans.get(key);
               const text = showValue(value, style);
               const link = cellLink(cell);

@@ -33,7 +33,10 @@ import {
   type Cell,
   type Change,
   type ChartSeries,
+  type CfRule,
   type DefinedName,
+  type DvRule,
+  type Filter,
   type Snapshot,
   type Tables
 } from '~/xlsx/types';
@@ -54,9 +57,15 @@ import {
   type Stamp,
   type StampState
 } from '~/workbook/stamps';
+import { tableLooksOf, type TableLooks } from '~/xlsx/table-styles';
+import { openFile } from '~/files/client';
+import { TableManager } from '@univerjs/preset-sheets-table';
 import { ChartPicture } from './chart-picture';
 import { differencesIn, type CheckInput } from './compare';
 import type { StampFacts } from './formula.worker';
+import { ExcelGuard } from './excel-guard';
+import { formatAtOnce } from './quick-formats';
+import { TableStyles, withoutTableLook } from './table-looks';
 import { mountUniver, type Univer } from './mount';
 import { addOp, opFromMutation } from './ops';
 import { scrollByTouch } from './touch';
@@ -104,6 +113,10 @@ type Options = IExecutionOptions & {
 const VIEW_ONLY =
   /^formula\.mutation\.(?!set-defined-name|remove-defined-name)|toggle-note-popup|mark-dirty|row-auto-height|sheet\.operation|^doc\.|rich-text|skeleton|numfmt\.mutation\.preview/;
 
+/** Mutations that move tables, or hide and show rows and columns. */
+const LAYS_OUT =
+  /table|filter|merge|(row|col|rows|cols|columns|col-hidden|row-hidden|visible|hidden|range|count|data|height|width)$/;
+
 /** Commands that change cells inside a selection. */
 const EDITS =
   /^sheet\.command\.(set-range-values|clear-selection|set-style|set-range-(bold|italic|underline|stroke|font|text-color|subscript|superscript)|set-(border|background|text|vertical|horizontal)|reset-|numfmt|mobile\.numfmt|paste|optional-paste|auto-fill|auto-clear|move-range|reorder|sort-range|insert-range|delete-range|add-worksheet-merge|remove-worksheet-merge|cut-content|apply-format|update-note|delete-note|addDataValidation|insert-cell-image)/;
@@ -129,6 +142,10 @@ export class EditorSession {
   private chartVersion = 0;
   /** Counts edits, so that saving knows whether something came after it. */
   edits = 0;
+  private guard: ExcelGuard;
+  private tableStyles: TableStyles;
+  private looks!: TableLooks;
+  private formatsAtOnce = false;
 
   private stopTouch: () => void;
 
@@ -150,6 +167,16 @@ export class EditorSession {
     this.api = univerAPI;
     this.commands = univer.__getInjector().get(ICommandService);
     applyDarkInk(univer);
+    this.tableStyles = new TableStyles(univer, () => this.looks);
+    this.guard = new ExcelGuard({
+      univer,
+      unitId: () => this.workbook.getId(),
+      snapshot: () => this.withParts(),
+      live: () => this.live,
+      pivots: () => this.pivots(),
+      notice: options.onNotice,
+      redo: () => this.redo()
+    });
     univerAPI.registerComponent(CHART_COMPONENT, ChartPicture(this));
     this.commands.beforeCommandExecuted((info, o) => this.before(info, o));
     this.commands.onCommandExecuted((info, o) => this.after(info, o));
@@ -167,11 +194,16 @@ export class EditorSession {
     });
   }
 
+  /** What the sheet was when it closed; the page saves it after that. */
+  private last: WorkbookDoc | null = null;
+
   dispose(): void {
+    if (this.edits) this.last = this.save();
     this.disposed = true;
     this.stopTouch();
     clearTimeout(this.stampTimer);
     clearTimeout(this.checkTimer);
+    this.guard.dispose();
     this.worker.terminate();
     // Univer has a React root of its own, which can't be unmounted while the
     // page's React is still working.
@@ -183,10 +215,21 @@ export class EditorSession {
   private load(snapshot: Snapshot): void {
     this.loading = true;
     const arrays = snapshot.custom?.arrays as Arrays | undefined;
+    this.looks = tableLooksOf(snapshot);
+    this.tableStyles.forget();
+    this.guard.start(snapshot);
     addChartPictures(snapshot, this.doc.report?.charts ?? [], this.ops);
     for (const sheet of Object.values(snapshot.sheets))
       sheet.gridlinesColor = paper.colors.line;
     const workbook = this.api.createWorkbook(snapshot as never);
+    this.tableStyles.attach();
+    if (!this.formatsAtOnce)
+      formatAtOnce(
+        this.univer,
+        () => this.workbook.getWorkbook(),
+        () => this.tables()
+      );
+    this.formatsAtOnce = true;
     const id = workbook.getId();
     this.drawPaper(id);
     if (this.doc.activeSheet && snapshot.sheets[this.doc.activeSheet])
@@ -195,6 +238,23 @@ export class EditorSession {
     if (arrays) this.showArrays(id, arrays);
     this.loading = false;
     this.updateStamps();
+    if (!snapshot.custom?.tableLooks) void this.findTableLooks();
+  }
+
+  /** Workbooks saved before table styles were drawn get theirs from the file. */
+  private async findTableLooks(): Promise<void> {
+    const { original, doc } = this;
+    const opened = original && (await openFile(original, 'original.xlsx').catch(() => null));
+    if (!opened || this.disposed || this.doc !== doc) return;
+    this.looks = tableLooksOf(opened.snapshot);
+    this.live.custom = { ...this.live.custom, tableLooks: this.looks };
+    this.tableStyles.forget();
+    this.repaint();
+  }
+
+  /** Draws every cell again after its look changed without an edit. */
+  private repaint(): void {
+    this.workbook.getActiveSheet().refreshCanvas();
   }
 
   private isRendered = false;
@@ -321,6 +381,7 @@ export class EditorSession {
 
   /** Everything needed to open this workbook again as it is now. */
   save(): WorkbookDoc {
+    if (this.last) return this.last;
     const snapshot = this.workbook.save() as unknown as Snapshot;
     removeChartPictures(snapshot);
     for (const sheet of Object.values(snapshot.sheets))
@@ -484,9 +545,17 @@ export class EditorSession {
     }
     if (this.loading || options?.fromFormula || options?.fromSync) return;
     if (info.id === 'univer.command.undo' || info.id === 'univer.command.redo')
+{
       this.guardHistory(info.id.endsWith('undo'));
+      this.guard.moving(info.id.endsWith('undo') ? 'undo' : 'redo');
+    }
     if (info.type === CommandType.COMMAND) this.guardCommand(info.id, params);
-    if (info.type === CommandType.MUTATION) this.guardMutation(info.id, params);
+    if (info.type === CommandType.MUTATION) {
+      this.guardMutation(info.id, params);
+      this.guard.note(info);
+      if (info.id === 'sheet.mutation.add-table')
+        this.guard.nameTable(params as { tableId?: string; name?: string });
+    }
   }
 
   private guardCommand(id: string, params: Params): void {
@@ -494,25 +563,33 @@ export class EditorSession {
       params.subUnitId ?? this.workbook.getActiveSheet().getSheetId();
     const op = this.structuralCommand(id, params, sheetId);
     if (op) this.guardStructure(op);
-    else if (EDITS.test(id)) {
+    else if (id === 'sheet.command.add-table') {
+      const reason = this.guard.whyNot(id, sheetId, params.range ? [params.range] : []);
+      if (reason) this.stop(reason);
+    } else if (EDITS.test(id)) {
       const ranges = [
         ...(params.ranges ?? []),
         ...(params.range ? [params.range] : []),
         ...(params.fromRange ? [params.fromRange] : []),
         ...(params.toRange ? [params.toRange] : [])
       ];
-      if (!ranges.length)
-        ranges.push(
-          ...(this.workbook
-            .getActiveSheet()
-            .getSelection()
-            ?.getActiveRangeList()
-            .map((r) => r.getRange() as Range) ?? [])
-        );
+      if (!ranges.length) ranges.push(...this.selected());
+      const reason = this.guard.whyNot(id, sheetId, ranges);
+      if (reason) this.stop(reason);
       for (const range of ranges)
         if (range && Number.isFinite(range.startRow))
           this.guardRange(sheetId, range);
     }
+  }
+
+  private selected(): Range[] {
+    return (
+      this.workbook
+        .getActiveSheet()
+        .getSelection()
+        ?.getActiveRangeList()
+        .map((r) => r.getRange() as Range) ?? []
+    );
   }
 
   private structuralCommand(
@@ -581,6 +658,10 @@ export class EditorSession {
   /** The last check, for changes that don't come from a known command. */
   private guardMutation(id: string, params: Params): void {
     if (id === 'sheet.mutation.set-range-values' && params.cellValue) {
+      for (const { row, column } of matrixCells(params.cellValue)) {
+        const cell = params.cellValue[row]![column];
+        if (cell?.s) withoutTableLook(cell);
+      }
       if (!this.hasLocks(params.subUnitId!)) return;
         for (const { row, column } of matrixCells(params.cellValue)) {
         const cell = {
@@ -647,14 +728,19 @@ export class EditorSession {
   }
 
   private tables() {
-    return this.workbook.getSheets().flatMap((sheet) =>
-      sheet.getSubTableInfos().map((t) => ({
-        name: t.name,
-        sheetId: sheet.getSheetId(),
-        range: t.range as Range,
-        header: true
-      }))
-    );
+    const manager = this.univer.__getInjector().get(TableManager);
+    return manager.getTableList(this.workbook.getId()).map(({ id, subUnitId }) => {
+      const table = manager.getTable(this.workbook.getId(), id)!;
+      return {
+        id,
+        name: table.getDisplayName(),
+        sheetId: subUnitId,
+        range: table.getRange() as Range,
+        header: table.isShowHeader(),
+        totals: table.isShowFooter(),
+        columns: table.getTableInfo().columns as Tables['tables'][number]['columns']
+      };
+    });
   }
 
   // Following changes ---------------------------------------------------------
@@ -680,6 +766,7 @@ export class EditorSession {
     if (!this.loading && info.id === 'sheet.operation.set-selections')
       this.followSelection();
     if (this.disposed || info.type !== CommandType.MUTATION) return;
+    if (LAYS_OUT.test(info.id)) this.tableStyles.forget();
     const options = o as Options | undefined;
     if (
       this.checking &&
@@ -703,6 +790,7 @@ export class EditorSession {
     }
     if (options?.fromFormula || VIEW_ONLY.test(info.id)) return;
     if (options?.fromSync) return;
+    this.guard.follow(info);
     const op = opFromMutation(info.id, info.params);
     if (op) {
       this.ops = addOp(this.ops, op);
@@ -877,21 +965,52 @@ export class EditorSession {
   private withNames(): Snapshot {
     const names: Record<string, DefinedName> = {};
     for (const name of this.workbook.getDefinedNames())
-      names[name.getName()] = {
+      names[`${name.getLocalSheetId() ?? ''}|${name.getName()}`] = {
         id: name.getName(),
         name: name.getName(),
+        localSheetId: name.getLocalSheetId(),
         formulaOrRefString: name.getFormulaOrRefString()
       };
     const tables: Record<string, Tables> = {};
     for (const table of this.tables())
       (tables[table.sheetId] ??= { tables: [], tableFilteredOutRows: [] }).tables.push(
-        { id: table.name, name: table.name, range: table.range, columns: [] }
+        {
+          id: table.id,
+          name: table.name,
+          range: table.range,
+          options: { showHeader: table.header, showFooter: table.totals },
+          columns: table.columns
+        }
       );
     return {
       ...this.live,
       resources: [
         { name: RESOURCE.names, data: JSON.stringify(names) },
         { name: RESOURCE.tables, data: JSON.stringify(tables) }
+      ]
+    };
+  }
+
+  /** The same with filters and rules, for checking what Excel allows. */
+  private withParts(): Snapshot {
+    const filters: Record<string, Filter> = {};
+    const validations: Record<string, DvRule[]> = {};
+    const formats: Record<string, CfRule[]> = {};
+    for (const sheet of this.workbook.getSheets()) {
+      const id = sheet.getSheetId();
+      const ref = sheet.getFilter()?.getRange().getRange() as Range | undefined;
+      if (ref) filters[id] = { ref };
+      validations[id] = sheet.getDataValidations().map((v) => v.rule as DvRule);
+      formats[id] = sheet.getConditionalFormattingRules() as unknown as CfRule[];
+    }
+    const snapshot = this.withNames();
+    return {
+      ...snapshot,
+      resources: [
+        ...snapshot.resources!,
+        { name: RESOURCE.filters, data: JSON.stringify(filters) },
+        { name: RESOURCE.validation, data: JSON.stringify(validations) },
+        { name: RESOURCE.conditionalFormats, data: JSON.stringify(formats) }
       ]
     };
   }
@@ -960,8 +1079,10 @@ export class EditorSession {
   /** Undoes 1 line of the list of changes. */
   async revert(change: Change): Promise<void> {
     const result = await revertChange(this, change);
-    if (typeof result === 'string') this.options.onNotice(result);
-    else if (result) {
+    const reason =
+      typeof result === 'string' ? result : result && this.guard.why(result.snapshot);
+    if (reason) this.options.onNotice(reason);
+    else if (result && typeof result !== 'string') {
       this.replace(result);
       this.edits++;
       this.options.onChange();

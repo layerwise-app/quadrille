@@ -4,9 +4,18 @@ import { Input } from '~/components/ui/field';
 import { fileSize } from '~/lib/format';
 import { cellName } from '~/xlsx/refs';
 import type { OpenedFile, Sheet } from '~/xlsx/types';
+import parts from '~/samples/parts.json';
 import { shown, useNear, useSample } from './sample';
 
-type Part = { name: string; size: number; same: boolean };
+type Part = { name: string; size: number; same?: boolean };
+
+/** What the file is made of; the parts that 1 changed cell writes come first. */
+const rank = ({ name }: Part) =>
+  name.endsWith('/sheet1.xml') ? 0 : name === 'xl/workbook.xml' ? 1 : 2;
+const inOrder = (list: Part[]) => list.sort((a, b) => rank(a) - rank(b));
+const untouched: Part[] = inOrder(
+  (parts as Record<string, Part[]>)[shown.id]!.map((part) => ({ ...part }))
+);
 
 /** The first number somebody typed on the first sheet */
 function firstNumber(opened: OpenedFile) {
@@ -28,7 +37,7 @@ export function SameFile() {
   const [ref, near] = useNear<HTMLDivElement>();
   const sample = useSample(near);
   const [typed, setTyped] = useState('');
-  const [parts, setParts] = useState<Part[] | null>(null);
+  const [written, setWritten] = useState<Part[] | null>(null);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -57,10 +66,9 @@ export function SameFile() {
       const before = Zip.open(sample.data.bytes);
       const after = Zip.open(made.bytes);
       setBytes(made.bytes);
-      setParts(
-        after
-          .names()
-          .map((name) => {
+      setWritten(
+        inOrder(
+          after.names().map((name) => {
             const now = after.bytes(name);
             const then = before.has(name) ? before.bytes(name) : null;
             return {
@@ -70,7 +78,7 @@ export function SameFile() {
                 then?.length === now.length && then.every((b, i) => b === now[i])
             };
           })
-          .sort((a, b) => Number(a.same) - Number(b.same))
+        )
       );
     } catch (error) {
       console.error(error);
@@ -78,7 +86,7 @@ export function SameFile() {
     }
     setBusy(false);
   };
-  const same = parts?.filter((p) => p.same).length ?? 0;
+  const same = written?.filter((p) => p.same).length ?? 0;
 
   return (
     <div ref={ref} className='border border-line-strong bg-paper'>
@@ -125,41 +133,50 @@ export function SameFile() {
           </Button>
         ) : null}
       </form>
-      <div className='h-[340px] overflow-y-auto text-[13px]'>
+      <div className='text-[13px]'>
         <p role='status' className='border-b px-4 py-2.5 font-medium'>
           {failed || sample.isError
             ? 'The file couldn’t be written. Reload the page to try again.'
-            : parts
-              ? `${same} of ${parts.length} parts are the same, byte for byte. ${parts.length - same} changed.`
-              : 'An .xlsx file is a package of parts. Change the cell to see which ones are written again.'}
+            : written
+              ? `${same} of ${written.length} parts are the same, byte for byte. ${written.length - same} changed.`
+              : `An .xlsx file is a package of parts. This one has ${untouched.length}.`}
         </p>
-        {parts ? (
-          <table className='w-full table-fixed text-left'>
-            <caption className='sr-only'>Parts of the file that was written</caption>
-            <colgroup>
-              <col className='w-24 sm:w-28' />
-              <col />
-              <col className='w-28 max-sm:hidden' />
-            </colgroup>
-            <tbody>
-              {parts.map((part) => (
-                <tr key={part.name} className='h-7 border-b last:border-b-0'>
-                  <td
-                    className={`border-r-[1.5px] border-r-margin px-4 ${part.same ? 'text-soft' : 'font-semibold text-pen'}`}
-                  >
-                    {part.same ? 'Same' : 'Changed'}
-                  </td>
-                  <td className='truncate px-3' title={part.name}>
-                    {part.name}
-                  </td>
-                  <td className='px-4 text-right whitespace-nowrap text-soft max-sm:hidden'>
-                    {fileSize(part.size)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
+        <table className='w-full table-fixed text-left'>
+          <caption className='sr-only'>
+            {written ? 'Parts of the file that was written' : 'Parts of the file'}
+          </caption>
+          <colgroup>
+            <col className='w-24 sm:w-28' />
+            <col />
+            <col className='w-28 max-sm:hidden' />
+          </colgroup>
+          <tbody>
+            {(written ?? untouched).map((part) => (
+              <tr key={part.name} className='h-7 border-b last:border-b-0'>
+                <td
+                  className={`border-r-[1.5px] border-r-margin px-4 ${part.same === false ? 'bg-wash font-semibold text-pen' : 'text-soft'}`}
+                >
+                  {part.same === undefined
+                    ? 'Original'
+                    : part.same
+                      ? 'Same'
+                      : 'Changed'}
+                </td>
+                <td
+                  className={`truncate px-3 ${part.same === false ? 'bg-wash font-semibold' : ''}`}
+                  title={part.name}
+                >
+                  {part.name}
+                </td>
+                <td
+                  className={`px-4 text-right whitespace-nowrap text-soft max-sm:hidden ${part.same === false ? 'bg-wash' : ''}`}
+                >
+                  {fileSize(part.size)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

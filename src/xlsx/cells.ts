@@ -3,7 +3,17 @@ import {
   offsetFormula
 } from './refs';
 import { styleKey } from './styles';
-import type { Cell, CellStyle, Sheet, Snapshot, TextRun } from './types';
+import {
+  readResource,
+  RESOURCE,
+  type Cell,
+  type CellStyle,
+  type Filter,
+  type Sheet,
+  type Snapshot,
+  type Tables,
+  type TextRun
+} from './types';
 
 export type SharedMasters = Map<
   string,
@@ -47,6 +57,16 @@ export function cellStyle(
   const s = cell?.s;
   if (!s) return undefined;
   return (typeof s === 'string' ? snapshot.styles[s] : s) ?? undefined;
+}
+
+/** Rows that a filter on the sheet or on 1 of its tables hides. */
+export function filteredRows(snapshot: Snapshot, sheetId: string): Set<number> {
+  const filter = readResource<Filter>(snapshot, RESOURCE.filters)[sheetId];
+  const tables = readResource<Tables>(snapshot, RESOURCE.tables)[sheetId];
+  return new Set([
+    ...(filter?.cachedFilteredOut ?? []),
+    ...(tables?.tableFilteredOutRows ?? [])
+  ]);
 }
 
 export type Plain = { type: 'n' | 's' | 'b' | ''; value: string | number };

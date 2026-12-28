@@ -165,7 +165,7 @@ const size = is.whole(1_000_000_000);
 
 export const startWorkbook = post
   .validator(
-    is.shape({ workspaceId: is.id, size, originalSize: is.maybe(size) })
+    is.shape({ id: is.id, workspaceId: is.id, size, originalSize: is.maybe(size) })
   )
   .handler(({ data, context: c }) =>
     workbooks.startWorkbook(c.context, c.me, data)
@@ -176,6 +176,7 @@ const when = is.whole(8_640_000_000_000_000);
 export const finishWorkbook = post
   .validator(
     is.shape({
+      id: is.id,
       workspaceId: is.id,
       folderId: is.maybe(is.id),
       name: is.name,

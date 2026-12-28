@@ -1,3 +1,4 @@
+import { newOwnId } from '~/lib/ids';
 import type { Me } from '~/server/context';
 import * as workbooks from '~/server/workbooks';
 import * as workspaces from '~/server/workspaces';
@@ -32,14 +33,18 @@ export async function addWorkbook(
   contents = 'version 1',
   original: string | null = 'the .xlsx file'
 ) {
+  const id = await newOwnId(me.id);
   const started = await workbooks.startWorkbook(server.context, me, {
+    id,
     workspaceId,
     size: contents.length,
     originalSize: original?.length ?? null
   });
+  if (started.made) throw new Error('A new ID can’t be in use.');
   server.put(started.doc, contents);
   if (started.original) server.put(started.original, original!);
-  const { id } = await workbooks.finishWorkbook(server.context, me, {
+  await workbooks.finishWorkbook(server.context, me, {
+    id,
     workspaceId,
     folderId: null,
     name,

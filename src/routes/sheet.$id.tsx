@@ -71,7 +71,9 @@ function LocalWorkbook({ id }: { id: string }) {
     [id]
   );
 
+  const isOpen = useRef(false);
   useEffect(() => {
+    isOpen.current = true;
     const flush = () => {
       if (document.visibilityState === 'hidden') void autosave.flush();
     };
@@ -86,7 +88,11 @@ function LocalWorkbook({ id }: { id: string }) {
     return () => {
       document.removeEventListener('visibilitychange', flush);
       window.removeEventListener('beforeunload', warn);
-      void autosave.flush().then(() => autosave.stop());
+      isOpen.current = false;
+      // In development React closes a page and opens it again at once.
+      void autosave.flush().then(() => {
+        if (!isOpen.current) autosave.stop();
+      });
     };
   }, [autosave]);
 
@@ -125,7 +131,10 @@ function LocalWorkbook({ id }: { id: string }) {
     );
   return (
     <WorkbookEditor
-      ref={editor}
+      ref={(handle) => {
+        // Kept while the page closes, for the last save.
+        if (handle) editor.current = handle;
+      }}
       workbook={workbook}
       home='/'
       readOnly={false}

@@ -10,6 +10,7 @@ import type {
 } from '~/xlsx/types';
 import { RESOURCE, writeResource } from '~/xlsx/types';
 import { cellName, parseCell, parseRange } from '~/xlsx/refs';
+import { NEW_TABLE_STYLE } from '~/xlsx/table-styles';
 
 /** A small way to write a workbook by hand: cells by name, then their style. */
 export type Value = string | number | boolean | null;
@@ -156,7 +157,7 @@ export class SheetBuilder {
       id: `table-${name}`,
       name,
       range: parseRange(ref),
-      options: { showHeader: true, showAutoFilter: true, tableStyleId: 'TableStyleLight1' },
+      options: { showHeader: true, showAutoFilter: true, tableStyleId: NEW_TABLE_STYLE },
       filters: { tableColumnFilterList: [] },
       columns: columns.map((displayName, i) => ({
         id: `column-${i + 1}`,

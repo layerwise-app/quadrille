@@ -23,6 +23,13 @@ import { readCfRule, readDvRule } from './rules';
 import { attribute, innerElement, parseCells, SheetData } from './sheet-data';
 import { readThemeColors, StyleTable } from './styles';
 import {
+  NO_TABLE_STYLE,
+  readTableFlags,
+  readTableStyles,
+  tableStyle,
+  type TableLooks
+} from './table-styles';
+import {
   RESOURCE,
   type Anchor,
   type Cell,
@@ -260,7 +267,15 @@ export function readWorkbook(
     },
     arrays: {},
     charts: [],
-    usedStyles: new Set()
+    usedStyles: new Set(),
+    tableLooks: {
+      theme: styles.theme,
+      custom: readTableStyles(
+        stylesPart ? pack.doc(stylesPart).root : undefined,
+        styles
+      ),
+      flags: {}
+    }
   };
   sheets.forEach((sheet, index) => {
     progress(0.1 + (0.8 * index) / sheets.length, sheet.name);
@@ -306,7 +321,7 @@ export function readWorkbook(
   writeResource(snapshot, RESOURCE.filters, resources.filters);
   writeResource(snapshot, RESOURCE.drawings, resources.drawings);
   writeResource(snapshot, RESOURCE.tables, resources.tables);
-  snapshot.custom = { arrays: context.arrays };
+  snapshot.custom = { arrays: context.arrays, tableLooks: context.tableLooks };
   progress(1, 'Done');
   return { snapshot, report, activeSheet: active.id };
 }
@@ -360,6 +375,7 @@ type SheetContext = {
     read: (cells: RangeReader) => ChartData;
   }[];
   usedStyles: Set<number>;
+  tableLooks: TableLooks;
 };
 
 function readLayout(root: XmlNode): Omit<Layout, 'sheetName'> {
@@ -832,9 +848,7 @@ export function readTable(root: XmlNode, sheetId: string): Table {
       showFooter: totals,
       hasTotalRow: totals,
       showAutoFilter: !!root.child('autoFilter'),
-      ...(root.child('tableStyleInfo')?.get('name')
-        ? { tableStyleId: root.child('tableStyleInfo')!.get('name') }
-        : {})
+      tableStyleId: root.child('tableStyleInfo')?.get('name') ?? NO_TABLE_STYLE
     },
     filters: { tableColumnFilterList: [] },
     columns: (root.child('tableColumns')?.elements('tableColumn') ?? []).map(
@@ -910,6 +924,10 @@ function readTables(part: SheetPart, context: SheetContext): void {
     const root = pack.doc(rel.target).root;
     const table = readTable(root, part.id);
     if (!table.columns.length) continue;
+    context.tableLooks.flags[table.id] = readTableFlags(root.child('tableStyleInfo'));
+    const style = table.options?.tableStyleId;
+    if (style !== NO_TABLE_STYLE && !tableStyle(style, context.tableLooks))
+      addKept(report, `Table style that can’t be shown (${style})`, 1, part.id, root.get('ref'));
     (resources.tables[part.id] ??= {
       tables: [],
       tableFilteredOutRows: []

@@ -3,13 +3,25 @@ import {
   answerAsk,
   askForPen,
   readWorkbook,
+  renameWorkbook,
   takePen
 } from '~/server/functions';
 import type { EditorSession } from '~/editor/session';
 import { createAutosave, type SaveState } from '~/workbook/autosave';
 import { packDoc, unpackDoc } from '~/workbook/doc';
 import type { Stamp } from '~/workbook/stamps';
-import { clearPending, getPending, setPending } from './local-store';
+import {
+  arrivalState,
+  findArrival,
+  isOnlyInThisPage,
+  isWaiting,
+  openLock,
+  subscribeArrivals,
+  updateArrival,
+  whenArrived,
+  type ArrivalState
+} from './arrivals';
+import { clearPending, getPending, saveLocal, setPending } from './local-store';
 import type { OpenedWorkbook } from './opening';
 import { memberUrl, readContents, sendSave } from './remote';
 import { isOffline } from './transfer';
@@ -22,6 +34,15 @@ export type TeamState = {
   /** False while somebody else has the pen, and for viewers */
   canEdit: boolean;
   offline: boolean;
+  /** Set while the workbook is uploaded for the first time */
+  arrival: ArrivalState | null;
+};
+
+/** The person at the page, and what their workspaces let them do. */
+export type Visitor = {
+  id: string;
+  name: string;
+  workspaces: { id: string; role: Info['role']; canApprove: boolean }[];
 };
 
 export type TeamEvents = {
@@ -31,6 +52,10 @@ export type TeamEvents = {
   onNotice: (message: string) => void;
   /** Access ended while the page was open. */
   onGone: () => void;
+  /** The upload is done, so the server knows the workbook. */
+  onArrived: () => void;
+  /** It couldn't go into the workspace and is one of this browser's own. */
+  onKeptHere: () => void;
 };
 
 /**
@@ -47,6 +72,54 @@ function pickUpPen(id: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Until a workbook is in its workspace, only 1 page may change it: there's no
+ * server yet that could give out the pen. Null when another page has it.
+ */
+async function openAlone(id: string): Promise<(() => void) | null> {
+  if (!navigator.locks) return () => {};
+  return new Promise((resolve) => {
+    navigator.locks
+      .request(
+        openLock(id),
+        // A page that is just being left lets go of it in this time.
+        { signal: AbortSignal.timeout(400) },
+        () => new Promise<void>((release) => resolve(release))
+      )
+      .catch(() => resolve(null));
+  });
+}
+
+/** What the server will say about a workbook once it's there. */
+function infoOf(
+  arrival: Pick<ArrivalState, 'id' | 'workspaceId' | 'folderId' | 'name' | 'updatedAt'>,
+  hasOriginal: boolean,
+  me: Visitor,
+  stamps: Stamp[],
+  alone: boolean
+): Info {
+  const place = me.workspaces.find((w) => w.id === arrival.workspaceId);
+  return {
+    id: arrival.id,
+    workspaceId: arrival.workspaceId,
+    name: arrival.name,
+    folderId: arrival.folderId,
+    role: place?.role ?? 'editor',
+    canApprove: place?.canApprove ?? false,
+    revision: 1,
+    hasOriginal,
+    updatedAt: arrival.updatedAt,
+    updatedBy: me.name,
+    pen: {
+      holder: alone ? null : 'me-elsewhere',
+      name: me.name,
+      until: null,
+      ask: null
+    },
+    stamps: stamps as Info['stamps']
+  };
 }
 
 /**
@@ -80,11 +153,17 @@ export class TeamWorkbook {
     readonly id: string,
     private info: Info,
     private events: TeamEvents,
-    private token: string | null
+    private token: string | null,
+    private arriving: { release: (() => void) | null } | null = null
   ) {
+    this.release = arriving?.release ?? null;
     this.revision = info.revision;
     this.knownStamps = new Set(info.stamps.map((s) => s.id));
-    this.schedule();
+    if (arriving) {
+      this.stopFollowing = subscribeArrivals(this.follow);
+      // It may have arrived in the meantime.
+      setTimeout(this.follow);
+    } else this.schedule();
     window.addEventListener('online', this.online);
     window.addEventListener('offline', this.lost);
     window.addEventListener('pagehide', this.putDownPen);
@@ -95,9 +174,25 @@ export class TeamWorkbook {
   /** Reads the workbook and any changes this browser couldn't send before. */
   static async open(
     id: string,
+    me: Visitor,
     events: TeamEvents,
     opened?: OpenedWorkbook
   ): Promise<{ team: TeamWorkbook; workbook: OpenedWorkbook }> {
+    // A file that was just opened is still in memory.
+    const here = opened && isWaiting(arrivalState(id)) ? arrivalState(id) : null;
+    const arrival = here ? null : await findArrival(id, me.id);
+    const facts = here ?? arrival;
+    if (facts) {
+      const release = await openAlone(id);
+      const { doc, original } = here
+        ? opened!
+        : { doc: await unpackDoc(arrival!.doc), original: arrival!.original };
+      const info = infoOf(facts, original !== null, me, doc.stamps, release !== null);
+      return {
+        team: new TeamWorkbook(id, info, events, null, { release }),
+        workbook: { name: info.name, doc, original }
+      };
+    }
     const pending = await getPending(id).catch(() => undefined);
     const penToken = pickUpPen(id) ?? pending?.penToken ?? null;
     const info = await readWorkbook({ data: { id, penToken } });
@@ -134,8 +229,55 @@ export class TeamWorkbook {
       info: this.info,
       save: this.saveState,
       canEdit: role !== 'viewer' && mine,
-      offline: this.offline
+      offline: this.offline,
+      arrival: (this.arriving && arrivalState(this.id)) || null
     };
+  }
+
+  // Arriving ----------------------------------------------------------------
+
+  private stopFollowing = () => {};
+  /** Lets another page change the workbook; called when this one is closed. */
+  private release: (() => void) | null;
+
+  /** Follows the first upload until the workspace has the workbook. */
+  private follow = () => {
+    const state = arrivalState(this.id);
+    if (!this.arriving || !state) return;
+    if (state.status === 'kept-here') {
+      this.landed();
+      return void this.keepLast();
+    }
+    if (state.status !== 'done') return this.publish();
+    const wasAlone = this.arriving.release !== null;
+    this.landed();
+    this.info = { ...this.info, name: state.name, updatedAt: Date.now() };
+    if (this.stopped) return;
+    this.events.onArrived();
+    // What was changed during the upload is the first save.
+    if (wasAlone && state.changed) this.changed();
+    this.publish();
+    // A page that only looked shows what the other one made.
+    if (!wasAlone) void this.refresh(true).catch(() => {});
+    this.schedule(0);
+  };
+
+  /** Takes along what was typed since the last save in this browser. */
+  private async keepLast(): Promise<void> {
+    const doc = this.autosave.isDirty() ? this.session?.save() : null;
+    this.autosave.stop();
+    if (doc) await saveLocal(this.id, this.info.name, doc).catch(console.error);
+    if (!this.stopped) this.events.onKeptHere();
+  }
+
+  private landed(): void {
+    this.stopFollowing();
+    this.arriving = null;
+  }
+
+  /** Whether closing the page would lose the workbook */
+  get isOnlyHere(): boolean {
+    return isOnlyInThisPage(this.id);
   }
 
   private publish(): void {
@@ -151,7 +293,11 @@ export class TeamWorkbook {
     window.removeEventListener('pageshow', this.takeBackPen);
     document.removeEventListener('visibilitychange', this.seen);
     this.putDownPen();
-    void this.autosave.flush().then(() => this.autosave.stop());
+    void this.autosave.flush().then(() => {
+      this.autosave.stop();
+      this.landed();
+      this.release?.();
+    });
   }
 
   private putDownPen = () => {
@@ -170,7 +316,7 @@ export class TeamWorkbook {
   /** Somebody typed. The first change asks the server for the pen. */
   changed(): void {
     this.autosave.touch();
-    if (!this.token) void this.take();
+    if (!this.token && !this.arriving) void this.take();
   }
 
   private take(): Promise<void> {
@@ -195,6 +341,12 @@ export class TeamWorkbook {
     if (!doc) return 'saved';
     const edits = this.session!.edits;
     const packed = await packDoc(doc);
+    if (this.arriving) {
+      // The upload takes the newest contents, or they are the first save.
+      if (await updateArrival(this.id, { doc: packed })) return 'saved';
+      if (arrivalState(this.id)?.status === 'kept-here') return 'failed';
+      this.follow();
+    }
     // Kept in the browser first, so a closed laptop loses nothing.
     await setPending({
       workbookId: this.id,
@@ -263,7 +415,7 @@ export class TeamWorkbook {
 
   private schedule(delay = config.pen.pollSeconds * 1000): void {
     clearTimeout(this.timer);
-    if (!this.stopped)
+    if (!this.stopped && !this.arriving)
       this.timer = setTimeout(() => void this.poll(), delay);
   }
 
@@ -322,7 +474,7 @@ export class TeamWorkbook {
 
   /** Shows the newest save in the open sheet. */
   private async refresh(force = false): Promise<void> {
-    if (this.refreshing) return;
+    if (this.refreshing || this.arriving || this.stopped) return;
     this.refreshing = true;
     try {
       const info = await readWorkbook({
@@ -363,6 +515,8 @@ export class TeamWorkbook {
   // The pen ------------------------------------------------------------------
 
   async ask(): Promise<void> {
+    if (this.arriving)
+      throw new Error('This workbook is still being uploaded. Ask again when that’s done.');
     this.wantsPen = true;
     await askForPen({ data: { id: this.id } });
     await this.poll();
@@ -379,15 +533,22 @@ export class TeamWorkbook {
 
   /** Everything saved, and the revision that holds it. */
   async settled(): Promise<number> {
+    if (this.arriving) {
+      await this.autosave.flush();
+      await whenArrived(this.id);
+      this.follow();
+    }
     await this.autosave.flush();
     if (this.autosave.isDirty())
       throw new Error('Your changes aren’t saved yet. Try again when you’re online.');
     return this.revision;
   }
 
-  rename(name: string): void {
+  async rename(name: string): Promise<void> {
     this.info = { ...this.info, name };
     this.publish();
+    if (this.arriving && (await updateArrival(this.id, { name }))) return;
+    await renameWorkbook({ data: { id: this.id, name } });
   }
 
   /** Reads everything again, such as after a version was restored. */

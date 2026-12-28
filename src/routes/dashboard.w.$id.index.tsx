@@ -19,7 +19,6 @@ import {
   listApprovers,
   nameVersion,
   removeStamp,
-  renameWorkbook,
   requestStamp
 } from '~/server/functions';
 import { seo } from '~/utils/seo';
@@ -36,7 +35,7 @@ export const Route = createFileRoute('/dashboard/w/$id/')({
 });
 
 function TeamWorkbookPage({ id }: { id: string }) {
-  const { user } = Route.useRouteContext();
+  const { user, workspaces } = Route.useRouteContext();
   const navigate = useNavigate();
   const [workbook, setWorkbook] = useState<OpenedWorkbook | null>(null);
   const [state, setState] = useState<TeamState | null>(null);
@@ -47,18 +46,35 @@ function TeamWorkbookPage({ id }: { id: string }) {
   const editor = useRef<EditorHandle>(null);
   const canEditRole = state !== null && state.info.role !== 'viewer';
   const { create } = useWorkspaceFiles(
+    user.id,
     canEditRole ? state.info.workspaceId : null,
     null
   );
 
+  // Read again on each visit to a signed-in page; only the first one counts.
+  const me = useRef({ id: user.id, name: user.name, workspaces }).current;
+
   useEffect(() => {
     let stopped = false;
+    const readApprovers = () => {
+      if (config.features.stamps)
+        listApprovers({ data: { id } }).then(setApprovers, () => {});
+    };
     const opened = takeOpened(id);
     void import('~/files/team-workbook')
       .then(({ TeamWorkbook }) =>
         TeamWorkbook.open(
           id,
+          me,
           {
+            onArrived: readApprovers,
+            onKeptHere: () => {
+              toast(
+                'This workbook couldn’t go into the workspace, so it’s kept in this browser.',
+                { duration: Infinity, closeButton: true }
+              );
+              void navigate({ to: '/sheet/$id', params: { id }, replace: true });
+            },
             onState: setState,
             onNotice: (message) => toast(message, { id: message }),
             onGone: () => setProblem('gone'),
@@ -87,6 +103,7 @@ function TeamWorkbookPage({ id }: { id: string }) {
         team.current = result.team;
         setState(result.team.state);
         setWorkbook(result.workbook);
+        if (!result.team.state.arrival) readApprovers();
       })
       .catch((error: unknown) => {
         if (stopped) return;
@@ -94,22 +111,22 @@ function TeamWorkbookPage({ id }: { id: string }) {
         if (!known) console.error(error);
         setProblem(known ? 'gone' : 'failed');
       });
-    if (config.features.stamps)
-      listApprovers({ data: { id } }).then(setApprovers, () => {});
     return () => {
       stopped = true;
       team.current?.stop();
       team.current = null;
     };
-  }, [id, navigate]);
+  }, [id, me, navigate]);
 
   // Changes are in the browser before the page closes; this asks for time to
   // send them too.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (!team.current?.autosave.isDirty()) return;
-      void team.current.autosave.flush();
-      event.preventDefault();
+      const { current } = team;
+      if (!current) return;
+      const isDirty = current.autosave.isDirty();
+      if (isDirty) void current.autosave.flush();
+      if (isDirty || current.isOnlyHere) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -189,13 +206,17 @@ function TeamWorkbookPage({ id }: { id: string }) {
       />
     );
   if (!workbook || !state) return <LoadingSheet />;
+  // The server doesn't know the workbook yet.
+  const arriving = state.arrival !== null;
 
   return (
     <>
       <WorkbookEditor
         ref={(handle) => {
           editor.current = handle;
-          if (team.current) team.current.session = handle?.session ?? null;
+          // Without a handle the page is closing, and the last save needs it.
+          if (team.current && handle?.session)
+            team.current.session = handle.session;
         }}
         workbook={workbook}
         home='/dashboard'
@@ -208,8 +229,7 @@ function TeamWorkbookPage({ id }: { id: string }) {
         onName={
           canEditRole
             ? (name) => {
-                team.current?.rename(name);
-                renameWorkbook({ data: { id, name } }).catch((error: unknown) =>
+                team.current?.rename(name).catch((error: unknown) =>
                   toast(
                     error instanceof Error
                       ? error.message
@@ -227,6 +247,8 @@ function TeamWorkbookPage({ id }: { id: string }) {
               variant='ghost'
               size='sm'
               onClick={() => setDialog('share')}
+              disabled={arriving}
+              title={arriving ? 'Ready when the workbook is saved' : undefined}
               className='max-md:h-10'
             >
               Share
@@ -235,13 +257,17 @@ function TeamWorkbookPage({ id }: { id: string }) {
         }
         menu={
           <>
-            <MenuItem asChild>
-              <Link to='/dashboard/w/$id/versions' params={{ id }}>
-                Versions
-              </Link>
-            </MenuItem>
+            {arriving ? (
+              <MenuItem disabled>Versions</MenuItem>
+            ) : (
+              <MenuItem asChild>
+                <Link to='/dashboard/w/$id/versions' params={{ id }}>
+                  Versions
+                </Link>
+              </MenuItem>
+            )}
             {canEditRole ? (
-              <MenuItem onSelect={() => setDialog('version')}>
+              <MenuItem disabled={arriving} onSelect={() => setDialog('version')}>
                 Name this version
               </MenuItem>
             ) : null}

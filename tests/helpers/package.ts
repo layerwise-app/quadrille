@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { config } from '~/quadrille.config';
 import { openWorkbook, writeWorkbook, type OpenedFile, type WriteInput } from '~/xlsx';
 import { OfficePackage, resolveTarget, sheetParts } from '~/xlsx/package';
-import { parseCell, type StructuralOp } from '~/xlsx/refs';
+import { columnIndex, intersects, parseCell, parseRange, type StructuralOp } from '~/xlsx/refs';
 import { WorkbookStructure } from '~/xlsx/structure';
 import { parseXml, type XmlNode } from '~/xlsx/xml';
 import { Zip } from '~/xlsx/zip';
@@ -130,6 +130,8 @@ export function problems(bytes: Uint8Array): string[] {
         if (!ids.includes(id)) out.push(`${owner}: ${id} leads nowhere`);
   }
 
+  out.push(...tableProblems(bytes, docs), ...nameProblems(docs));
+
   const tableIds: (string | undefined)[] = [];
   for (const [name, root] of docs) {
     if (root.local === 'table') tableIds.push(root.get('id'));
@@ -168,5 +170,74 @@ export function problems(bytes: Uint8Array): string[] {
     }
   }
   for (const id of repeated(tableIds)) out.push(`table ${id} twice`);
+  return out;
+}
+
+/** Tables as Excel wants them: apart, over plain cells, with equal headings. */
+function tableProblems(bytes: Uint8Array, docs: Map<string, XmlNode>): string[] {
+  const out: string[] = [];
+  const pack = new OfficePackage(Zip.open(bytes));
+  const cells = cellsIn(bytes);
+  for (const sheet of sheetParts(pack)) {
+    const root = docs.get(sheet.part)!;
+    const merges = (root.child('mergeCells')?.elements() ?? []).map((m) => m.get('ref')!);
+    merges.forEach((ref, i) => {
+      if (merges.slice(0, i).some((m) => intersects(parseRange(m), parseRange(ref))))
+        out.push(`${sheet.name}: merged cells ${ref} overlap others`);
+    });
+    const blocked = [...merges, root.child('autoFilter')?.get('ref')].filter((x) => x !== undefined);
+    for (const rel of pack.rels(sheet.part)) {
+      if (rel.type !== 'table') continue;
+      const table = docs.get(rel.target)!;
+      const ref = table.get('ref')!;
+      const range = parseRange(ref);
+      const name = table.get('displayName')!;
+      for (const other of blocked)
+        if (intersects(parseRange(other), range)) out.push(`${sheet.name}: table ${name} meets ${other}`);
+      blocked.push(ref);
+      const header = table.get('headerRowCount') !== '0';
+      const totals = Number(table.get('totalsRowCount') ?? 0);
+      if (range.endRow - range.startRow + 1 <= (header ? 1 : 0) + totals)
+        out.push(`${sheet.name}: table ${name} has no row of data`);
+      const columns = table.child('tableColumns')!.elements('tableColumn').map((c) => c.get('name')!);
+      if (columns.length !== range.endColumn - range.startColumn + 1)
+        out.push(`${sheet.name}: table ${name} counts its columns wrong`);
+      if (columns.some((c) => !c)) out.push(`${sheet.name}: table ${name} has an empty column name`);
+      for (const twice of repeated(columns.map((c) => c.toLowerCase())))
+        out.push(`${sheet.name}: table ${name} has ${twice} twice`);
+      if (!header) continue;
+      columns.forEach((column, i) => {
+        const at = `${sheet.name}!${columnLetters(range.startColumn + i)}${range.startRow + 1}`;
+        const plain = (t = '') => t.replace(/_x000a_|&#10;|\s/gi, '').replace(/&amp;/g, '&');
+        if (plain(cells.get(at)) !== `|${plain(column)}`)
+          out.push(`${at} says ${cells.get(at)} and its column ${column}`);
+      });
+    }
+  }
+  return out;
+}
+
+const columnLetters = (index: number): string =>
+  (index > 25 ? columnLetters(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26));
+
+function nameProblems(docs: Map<string, XmlNode>): string[] {
+  const out: string[] = [];
+  const root = docs.get('xl/workbook.xml');
+  if (!root) return out;
+  const sheets = root.child('sheets')!.elements().map((s) => s.get('name')!);
+  for (const name of repeated(sheets.map((s) => s.toLowerCase()))) out.push(`sheet ${name} twice`);
+  for (const name of sheets)
+    if (!name || name.replace(/&\w+;/g, '&').length > 31 || /[\\/?*[\]:]|^'|'$/.test(name))
+      out.push(`sheet name ${name}`);
+  const names = [
+    ...(root.child('definedNames')?.elements() ?? []).map((n) => [n.get('localSheetId') ?? '', n.get('name')!] as const),
+    ...[...docs.values()].filter((d) => d.local === 'table').map((d) => ['', d.get('displayName')!] as const)
+  ];
+  for (const twice of repeated(names.map((n) => n.join('|').toLowerCase()))) out.push(`name ${twice} twice`);
+  for (const [, name] of names) {
+    const cell = /^([a-z]{1,3})\d+$/i.exec(name);
+    if (!/^[\p{L}_\\][\p{L}\p{N}_.\\?]*$/u.test(name) || (cell && columnIndex(cell[1]!) < 16384))
+      out.push(`name ${name}`);
+  }
   return out;
 }
