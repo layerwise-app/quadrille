@@ -185,6 +185,9 @@ describe('stamps on the server', () => {
     await join(server, ana, home, cy, 'editor', false);
     const asked = await stamps.requestStamp(c, cy, { id, sheetId: 's', range, rangeName: 'Budget!B4:C10', approverId: ben.id });
     expect(asked.sent).toBe(1);
+    await expect(
+      stamps.requestStamp(c, cy, { id, sheetId: 's', range, rangeName: 'Budget!B4:C10', approverId: null })
+    ).rejects.toThrow('waiting for a stamp already');
     expect(server.sent.at(-1)).toMatchObject({ to: ben.email, subject: 'Cy asks for your stamp on Season budget' });
     const give = (me: typeof ana, revision: number) =>
       stamps.approveStamp(c, me, { id, stampId: asked.id, revision, fingerprint: 'f1' });

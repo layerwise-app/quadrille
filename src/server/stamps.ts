@@ -1,8 +1,8 @@
-import { and, asc, count, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import { member, stamp, user } from '~/db/schema';
 import { newId } from '~/lib/ids';
 import { config } from '~/quadrille.config';
-import type { Range } from '~/xlsx/refs';
+import { rangeName, type Range } from '~/xlsx/refs';
 import { requireWorkbook } from './access';
 import { notFound, Refusal, type Context, type Me } from './context';
 import { sendEmail, stampEmail } from './mail';
@@ -58,12 +58,25 @@ export async function requestStamp(
     : null;
   if (input.approverId && !approver)
     throw new Refusal('This person can’t approve ranges in this workspace.');
-  const [many] = await context.db
-    .select({ total: count() })
+  const known = await context.db
+    .select({
+      sheetId: stamp.sheetId,
+      range: stamp.range,
+      stampedAt: stamp.stampedAt
+    })
     .from(stamp)
     .where(eq(stamp.workbookId, book.id));
-  if ((many?.total ?? 0) >= 200)
+  if (known.length >= 200)
     throw new Refusal('A workbook holds up to 200 stamps.');
+  if (
+    known.some(
+      (s) =>
+        !s.stampedAt &&
+        s.sheetId === input.sheetId &&
+        rangeName(s.range) === rangeName(input.range)
+    )
+  )
+    throw new Refusal('This range is waiting for a stamp already.');
   const id = newId();
   await context.db.insert(stamp).values({
     id,
