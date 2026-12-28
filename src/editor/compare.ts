@@ -15,6 +15,8 @@ export type CheckInput = {
   snapshot: Snapshot;
   /** What the same formulas give here, by sheet, row, and column */
   results: Record<string, Record<number, Record<number, Cell | null>>>;
+  /** Whether somebody already edited what a formula reads */
+  isEdited?: (sheetId: string, row: number, column: number) => boolean;
 };
 
 const CHANGES_BY_ITSELF = /^(TODAY|NOW|RAND|RANDBETWEEN|RANDARRAY)$/i;
@@ -37,10 +39,11 @@ function sameResult(saved: Plain, here: Plain): boolean {
 
 /**
  * Finds formulas whose result isn't the one Excel saved. Results that change
- * by themselves, such as TODAY(), are returned apart so they can be shown.
+ * by themselves, such as TODAY(), are returned apart so they can be shown, and
+ * so are results that follow an edit made before this was done.
  */
 export function differencesIn(
-  { snapshot, results }: CheckInput,
+  { snapshot, results, isEdited }: CheckInput,
   customFunctions: readonly string[]
 ): {
   differences: Difference[];
@@ -120,8 +123,10 @@ export function differencesIn(
         if (sameResult(saved, here)) continue;
         // A file made by a program often has formulas without results.
         const neverSaved = saved.type === '';
-        if (neverSaved || movesByItself(sheetId, at.row, at.column)) {
-          memo.set(`${sheetId}:${at.row}:${at.column}`, !neverSaved);
+        const moves =
+          !neverSaved && movesByItself(sheetId, at.row, at.column);
+        if (neverSaved || moves || isEdited?.(sheetId, at.row, at.column)) {
+          if (moves) memo.set(`${sheetId}:${at.row}:${at.column}`, true);
           ((volatile[sheetId] ??= {})[at.row] ??= {})[at.column] = {
             v: result?.v,
             t: result?.t

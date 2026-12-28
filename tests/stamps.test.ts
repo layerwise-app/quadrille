@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fingerprint, lockedBy, moveStamps, stampState, type Stamp } from '~/workbook/stamps';
+import { dependencyCheck, fingerprint, lockedBy, moveStamps, stampState, type Stamp } from '~/workbook/stamps';
 import { parseRange } from '~/xlsx/refs';
 import { RESOURCE, type Snapshot } from '~/xlsx/types';
 
@@ -59,4 +59,11 @@ describe('a stamp', () => {
     const [moved] = moveStamps([stamp], { type: 'insert', axis: 'row', sheet: 's', at: 0, count: 2 });
     expect(moved!.range).toEqual(parseRange('B3:B4'));
   });
+});
+
+it('finds what an early edit feeds, through names and other sheets', () => {
+  const fed = dependencyCheck(workbook(), [{ sheetId: 'r', row: 8, column: 0 }]);
+  expect(fed('s', 0, 1)).toBe(true);
+  expect(fed('s', 1, 1)).toBe(false);
+  expect(dependencyCheck(workbook(), [{ sheetId: 'r', row: 1, column: 0 }])('s', 1, 1)).toBe(true);
 });

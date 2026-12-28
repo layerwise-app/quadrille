@@ -99,6 +99,51 @@ class Reader {
   }
 }
 
+/** Finds out whether a cell's result comes from any of the given cells. */
+export function dependencyCheck(
+  snapshot: Snapshot,
+  on: { sheetId: string; row: number; column: number }[]
+): (sheetId: string, row: number, column: number) => boolean {
+  const reader = new Reader(snapshot);
+  const hit = (sheet: string, range: Range) =>
+    on.some(
+      (cell) =>
+        cell.sheetId === sheet &&
+        cell.row >= range.startRow &&
+        cell.row <= range.endRow &&
+        cell.column >= range.startColumn &&
+        cell.column <= range.endColumn
+    );
+  return (sheetId, row, column) => {
+    const queue = [
+      {
+        sheet: sheetId,
+        range: { startRow: row, endRow: row, startColumn: column, endColumn: column }
+      }
+    ];
+    const seen = new Set<string>();
+    while (queue.length) {
+      const { sheet, range } = queue.pop()!;
+      if (hit(sheet, range)) return true;
+      const cells = snapshot.sheets[sheet]?.cellData ?? {};
+      for (const [r, line] of Object.entries(cells)) {
+        if (Number(r) < range.startRow || Number(r) > range.endRow) continue;
+        for (const c of Object.keys(line).map(Number)) {
+          if (c < range.startColumn || c > range.endColumn) continue;
+          const key = `${sheet}:${r}:${c}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          // Too far to follow: the new result is the safe one to show.
+          if (seen.size > 20_000) return true;
+          const formula = reader.formula(sheet, Number(r), c);
+          if (formula) queue.push(...reader.sources(formula, sheet));
+        }
+      }
+    }
+    return false;
+  };
+}
+
 /** A formula without its addresses, which move when rows are added. */
 function shape(formula: string): string {
   return tokenize(normalizeFormula(formula))

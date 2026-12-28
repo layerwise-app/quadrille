@@ -19,6 +19,7 @@ import { cellFormula, plainValue, sharedMasters } from '~/xlsx/cells';
 import { showFormula, showValue } from '~/xlsx/display';
 import {
   intersects,
+  mapIndex,
   mapRange,
   quoteSheet,
   rangeName,
@@ -45,6 +46,7 @@ import {
 } from '~/workbook/charts';
 import type { Difference, WorkbookDoc } from '~/workbook/doc';
 import {
+  dependencyCheck,
   fingerprint,
   lockedBy,
   moveStamps,
@@ -679,9 +681,27 @@ export class EditorSession {
       this.ops = addOp(this.ops, op);
       this.setStamps(moveStamps(this.stamps, op));
     }
+    if (!this.doc.checked) this.noteEdit(info, op);
     this.edits++;
     this.options.onChange();
     this.changed();
+  }
+
+  /** Cells edited before the check was done; what they feed gets new results. */
+  private early: { sheetId: string; row: number; column: number }[] = [];
+
+  private noteEdit(info: Readonly<ICommandInfo>, op: StructuralOp | null): void {
+    if (op)
+      this.early = this.early.flatMap((cell) => {
+        if (cell.sheetId !== op.sheet) return [cell];
+        const at = mapIndex(cell[op.axis], op);
+        return at === null ? [] : [{ ...cell, [op.axis]: at }];
+      });
+    if (info.id !== 'sheet.mutation.set-range-values') return;
+    const { subUnitId, cellValue } = info.params as Params;
+    if (subUnitId && cellValue)
+      for (const cell of matrixCells(cellValue))
+        this.early.push({ sheetId: subUnitId, ...cell });
   }
 
   /** Stamps and chart pictures follow the cells a moment later. */
@@ -735,7 +755,10 @@ export class EditorSession {
       this.startCheck();
     });
     if (this.disposed) return;
+    if (this.early.length)
+      input.isEdited = dependencyCheck(this.withNames(), this.early);
     const { differences, volatile } = differencesIn(input, functionNames);
+    this.early = [];
     this.doc = { ...this.doc, differences, checked: true };
     this.applyValues(volatile);
     // The formula worker keeps its own copy, which gets Excel's values back.
