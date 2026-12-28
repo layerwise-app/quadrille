@@ -11,6 +11,15 @@ const COLORS = [
   'var(--chart-5)'
 ];
 
+/**
+ * The color a series has in the file, pulled toward the ink so that it shows
+ * on light and dark paper.
+ */
+const colorOf = (series: ChartSeries, index: number) =>
+  series.color && /^#[0-9a-f]{6}$/i.test(series.color)
+    ? `color-mix(in oklab, ${series.color} 78%, var(--ink))`
+    : COLORS[index % COLORS.length]!;
+
 function ticks(min: number, max: number): number[] {
   const span = max - min || 1;
   const rough = span / 4;
@@ -22,6 +31,9 @@ function ticks(min: number, max: number): number[] {
     list.push(Number(t.toPrecision(12)));
   return list;
 }
+
+const shorten = (text: string, length: number) =>
+  text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
 
 const compact = new Intl.NumberFormat('en-US', {
   notation: 'compact',
@@ -93,7 +105,7 @@ function Pie({ series, hole }: { series: ChartSeries; hole: boolean }) {
             fillOpacity={i >= COLORS.length ? 0.55 : 1}
           />
           <text x={16} fill='var(--ink)'>
-            {label.slice(0, 26)}
+            {shorten(label, 26)}
           </text>
         </g>
       ))}
@@ -139,7 +151,11 @@ function Plot({
   const xTicks = ticks(Math.min(0, ...xs), Math.max(1e-9, ...xs));
   const xLow = xTicks[0]!;
   const xHigh = xTicks.at(-1)!;
-  const every = Math.ceil(count / (sideways ? 12 : 12));
+  // Labels are skipped rather than cut off.
+  const longest = Math.min(14, Math.max(1, ...labels.map((l) => l.length)));
+  const every = sideways
+    ? Math.ceil(count / 12)
+    : Math.max(1, Math.ceil((longest * 6 + 8) / slot));
   return (
     <>
       <clipPath id={clip}>
@@ -209,13 +225,13 @@ function Plot({
                       textAnchor: 'middle' as const
                     })}
               >
-                {label.slice(0, sideways ? 16 : Math.max(3, Math.floor((slot * every) / 6.4)))}
+                {shorten(label, sideways ? 16 : 14)}
               </text>
             )
           )}
       <g clipPath={`url(#${clip})`}>
         {series.map((s, index) => {
-          const color = COLORS[index % COLORS.length];
+          const color = colorOf(s, index);
           if (s.kind === 'scatter')
             return s.values.map((v, i) => {
               const x = s.xValues?.[i];
@@ -294,8 +310,8 @@ function Plot({
       {legend
         ? series.slice(0, 5).map((s, i) => (
             <g key={i} transform={`translate(${box.x + i * 86} 14)`}>
-              <rect width={9} height={9} y={-8} fill={COLORS[i]} />
-              <text x={14}>{s.name.slice(0, 11)}</text>
+              <rect width={9} height={9} y={-8} fill={colorOf(s, i)} />
+              <text x={14}>{shorten(s.name, 12)}</text>
             </g>
           ))
         : null}

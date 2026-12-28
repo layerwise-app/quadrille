@@ -55,6 +55,7 @@ import { differencesIn, type CheckInput } from './compare';
 import type { StampFacts } from './formula.worker';
 import { mountUniver, type Univer } from './mount';
 import { addOp, opFromMutation } from './ops';
+import { showListArrows } from './list-arrow';
 import { MarginLine, paper, StrongLines } from './paper';
 import { StampMarks } from './stamp-marks';
 import { applyDarkInk } from './ink';
@@ -199,6 +200,13 @@ export class EditorSession {
       }))
     );
     sheets.registerSheetRowHeaderExtension(id, new MarginLine());
+    showListArrows(
+      this.univer,
+      (sheetId, row, column) =>
+        !this.options.readOnly &&
+        this.listCell === `${sheetId}:${row}:${column}`,
+      () => paper.colors
+    );
     // Merged cells follow row and column changes only on a sheet that was
     // switched to, which a workbook's first sheet never was.
     this.commands.syncExecuteCommand('sheet.operation.set-worksheet-active', {
@@ -613,7 +621,26 @@ export class EditorSession {
 
   // Following changes ---------------------------------------------------------
 
+  /** The selected cell, when it takes its value from a list */
+  private listCell = '';
+
+  private followSelection(): void {
+    const sheet = this.workbook.getActiveSheet();
+    const range = sheet.getActiveRange();
+    const cell = range && sheet.getRange(range.getRow(), range.getColumn());
+    const type = cell?.getDataValidation()?.rule.type;
+    const next =
+      type === 'list' || type === 'listMultiple'
+        ? `${sheet.getSheetId()}:${range!.getRow()}:${range!.getColumn()}`
+        : '';
+    if (next === this.listCell) return;
+    this.listCell = next;
+    sheet.refreshCanvas();
+  }
+
   private after(info: Readonly<ICommandInfo>, o?: IExecutionOptions): void {
+    if (!this.loading && info.id === 'sheet.operation.set-selections')
+      this.followSelection();
     if (this.disposed || info.type !== CommandType.MUTATION) return;
     const options = o as Options | undefined;
     if (

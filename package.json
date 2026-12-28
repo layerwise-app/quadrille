@@ -13,6 +13,9 @@
     "release": "wrangler deploy",
     "cf-typegen": "wrangler types",
     "auth:generate": "pnpm dlx auth@latest generate",
+    "samples": "node scripts/build-samples.mjs",
+    "test": "vitest run",
+    "lint": "oxlint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate-local.mjs"
   },

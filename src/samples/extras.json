@@ -1,0 +1,427 @@
+{
+  "rental-quote": {
+    "formulas": [
+      {
+        "sheet": "Quote",
+        "ref": "H8",
+        "formula": "=WORKDAYSLEFT(H7)",
+        "value": 43
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F12",
+        "formula": "=IF(C12=0,0,TIERPRICE(C12,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F13",
+        "formula": "=IF(C13=0,0,TIERPRICE(C13,QuantityBreaks))",
+        "value": 0.1
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F14",
+        "formula": "=IF(C14=0,0,TIERPRICE(C14,QuantityBreaks))",
+        "value": 0.1
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F15",
+        "formula": "=IF(C15=0,0,TIERPRICE(C15,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F16",
+        "formula": "=IF(C16=0,0,TIERPRICE(C16,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F17",
+        "formula": "=IF(C17=0,0,TIERPRICE(C17,QuantityBreaks))",
+        "value": 0.05
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F18",
+        "formula": "=IF(C18=0,0,TIERPRICE(C18,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F19",
+        "formula": "=IF(C19=0,0,TIERPRICE(C19,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F20",
+        "formula": "=IF(C20=0,0,TIERPRICE(C20,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F21",
+        "formula": "=IF(C21=0,0,TIERPRICE(C21,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F22",
+        "formula": "=IF(C22=0,0,TIERPRICE(C22,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F23",
+        "formula": "=IF(C23=0,0,TIERPRICE(C23,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "F24",
+        "formula": "=IF(C24=0,0,TIERPRICE(C24,QuantityBreaks))",
+        "value": 0
+      },
+      {
+        "sheet": "Quote",
+        "ref": "E25",
+        "formula": "=TIERPRICE(C25,CableBreaks)",
+        "value": 2
+      },
+      {
+        "sheet": "Quote",
+        "ref": "E26",
+        "formula": "=TIERPRICE(C26,CableBreaks)",
+        "value": 2.5
+      }
+    ],
+    "stamps": [
+      {
+        "sheet": "Quote",
+        "range": "F33:G38",
+        "approverName": "Leon Dole",
+        "requestedBy": "Tasha Okafor",
+        "requestedAt": "2026-12-18",
+        "state": "waiting"
+      }
+    ]
+  },
+  "stock-count": {
+    "formulas": [],
+    "stamps": []
+  },
+  "season-budget": {
+    "formulas": [
+      {
+        "sheet": "By month",
+        "ref": "E5",
+        "formula": "=IF(STAMPED(Budget!B4:C21),\"Yes\",\"Not yet\")",
+        "value": "Yes"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E6",
+        "formula": "=IF(STAMPED(Budget!D4:E21),\"Yes\",\"Not yet\")",
+        "value": "Yes"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E7",
+        "formula": "=IF(STAMPED(Budget!F4:G21),\"Yes\",\"Not yet\")",
+        "value": "Yes"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E8",
+        "formula": "=IF(STAMPED(Budget!H4:I21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E9",
+        "formula": "=IF(STAMPED(Budget!J4:K21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E10",
+        "formula": "=IF(STAMPED(Budget!L4:M21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E11",
+        "formula": "=IF(STAMPED(Budget!N4:O21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E12",
+        "formula": "=IF(STAMPED(Budget!P4:Q21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E13",
+        "formula": "=IF(STAMPED(Budget!R4:S21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E14",
+        "formula": "=IF(STAMPED(Budget!T4:U21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E15",
+        "formula": "=IF(STAMPED(Budget!V4:W21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      },
+      {
+        "sheet": "By month",
+        "ref": "E16",
+        "formula": "=IF(STAMPED(Budget!X4:Y21),\"Yes\",\"Not yet\")",
+        "value": "Not yet"
+      }
+    ],
+    "stamps": [
+      {
+        "sheet": "Budget",
+        "range": "B4:C21",
+        "approverName": "Marguerite Ferris",
+        "requestedBy": "Tasha Okafor",
+        "requestedAt": "2026-08-05",
+        "stampedBy": "Marguerite Ferris",
+        "stampedAt": "2026-08-05",
+        "state": "valid"
+      },
+      {
+        "sheet": "Budget",
+        "range": "D4:E21",
+        "approverName": "Leon Dole",
+        "requestedBy": "Tasha Okafor",
+        "requestedAt": "2026-09-04",
+        "stampedBy": "Leon Dole",
+        "stampedAt": "2026-09-04",
+        "state": "valid"
+      },
+      {
+        "sheet": "Budget",
+        "range": "F4:G21",
+        "approverName": "Marguerite Ferris",
+        "requestedBy": "Tasha Okafor",
+        "requestedAt": "2026-10-06",
+        "stampedBy": "Marguerite Ferris",
+        "stampedAt": "2026-10-06",
+        "state": "valid"
+      },
+      {
+        "sheet": "Budget",
+        "range": "H4:I21",
+        "approverName": "Leon Dole",
+        "requestedBy": "Tasha Okafor",
+        "requestedAt": "2026-11-05",
+        "stampedBy": "Leon Dole",
+        "stampedAt": "2026-11-05",
+        "state": "outdated"
+      },
+      {
+        "sheet": "Budget",
+        "range": "J4:K21",
+        "approverName": "Leon Dole",
+        "requestedBy": "Tasha Okafor",
+        "requestedAt": "2026-12-03",
+        "state": "waiting"
+      }
+    ]
+  },
+  "crew-schedule": {
+    "formulas": [
+      {
+        "sheet": "Schedule",
+        "ref": "L6",
+        "formula": "=WORKDAYSLEFT(A6)",
+        "value": 10
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L7",
+        "formula": "=WORKDAYSLEFT(A7)",
+        "value": 11
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L8",
+        "formula": "=WORKDAYSLEFT(A8)",
+        "value": 12
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L9",
+        "formula": "=WORKDAYSLEFT(A9)",
+        "value": 13
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L10",
+        "formula": "=WORKDAYSLEFT(A10)",
+        "value": 14
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L12",
+        "formula": "=WORKDAYSLEFT(A12)",
+        "value": 16
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L13",
+        "formula": "=WORKDAYSLEFT(A13)",
+        "value": 17
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L14",
+        "formula": "=WORKDAYSLEFT(A14)",
+        "value": 17
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L15",
+        "formula": "=WORKDAYSLEFT(A15)",
+        "value": 19
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L16",
+        "formula": "=WORKDAYSLEFT(A16)",
+        "value": 19
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L18",
+        "formula": "=WORKDAYSLEFT(A18)",
+        "value": 21
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L19",
+        "formula": "=WORKDAYSLEFT(A19)",
+        "value": 22
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L20",
+        "formula": "=WORKDAYSLEFT(A20)",
+        "value": 22
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L21",
+        "formula": "=WORKDAYSLEFT(A21)",
+        "value": 23
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L22",
+        "formula": "=WORKDAYSLEFT(A22)",
+        "value": 24
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L24",
+        "formula": "=WORKDAYSLEFT(A24)",
+        "value": 26
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L25",
+        "formula": "=WORKDAYSLEFT(A25)",
+        "value": 27
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L26",
+        "formula": "=WORKDAYSLEFT(A26)",
+        "value": 28
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L27",
+        "formula": "=WORKDAYSLEFT(A27)",
+        "value": 29
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L28",
+        "formula": "=WORKDAYSLEFT(A28)",
+        "value": 29
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L30",
+        "formula": "=WORKDAYSLEFT(A30)",
+        "value": 31
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L31",
+        "formula": "=WORKDAYSLEFT(A31)",
+        "value": 32
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L32",
+        "formula": "=WORKDAYSLEFT(A32)",
+        "value": 33
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L33",
+        "formula": "=WORKDAYSLEFT(A33)",
+        "value": 34
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L34",
+        "formula": "=WORKDAYSLEFT(A34)",
+        "value": 34
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L36",
+        "formula": "=WORKDAYSLEFT(A36)",
+        "value": 36
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L37",
+        "formula": "=WORKDAYSLEFT(A37)",
+        "value": 37
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L38",
+        "formula": "=WORKDAYSLEFT(A38)",
+        "value": 38
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L39",
+        "formula": "=WORKDAYSLEFT(A39)",
+        "value": 39
+      },
+      {
+        "sheet": "Schedule",
+        "ref": "L40",
+        "formula": "=WORKDAYSLEFT(A40)",
+        "value": 39
+      }
+    ],
+    "stamps": []
+  }
+}

@@ -13,6 +13,26 @@ const INK = {
   dark: { valid: '#a9b6ff', outdated: '#f0937f', waiting: '#8a93bb' }
 };
 
+/** What the tag under a stamp says, longest first. */
+function labelsFor(stamp: Stamp, state: StampState): string[] {
+  if (state === 'waiting')
+    return stamp.approverName
+      ? [
+          `Needs approval by ${stamp.approverName}`,
+          `Ask ${stamp.approverName}`,
+          'Not approved'
+        ]
+      : ['Needs approval', 'Not approved'];
+  const name = stamp.stampedBy ?? '';
+  const [first = '', ...rest] = name.split(' ');
+  const brief = rest.length ? `${first[0]}. ${rest.at(-1)}` : name;
+  const date = shortDate(stamp.stampedAt!);
+  const word = state === 'valid' ? 'Approved' : 'Out of date';
+  return state === 'valid'
+    ? [`${word}: ${name}, ${date}`, `${name}, ${date}`, `${brief}, ${date}`]
+    : [`${word}: ${name}, ${date}`, `${word}: ${brief}`, word];
+}
+
 /** Draws each stamp around its range, with its name and date below. */
 export class StampMarks extends SheetExtension {
   override uKey = 'QuadrilleStamps';
@@ -62,18 +82,21 @@ export class StampMarks extends SheetExtension {
         raw.strokeRect(x + 3, y + 3, right - x - 6, bottom - y - 6);
       }
       raw.setLineDash([]);
-      const text =
-        is === 'waiting'
-          ? `Needs approval${stamp.approverName ? ` by ${stamp.approverName}` : ''}`
-          : `${is === 'valid' ? 'Approved' : 'Out of date'}  ${stamp.stampedBy}, ${shortDate(stamp.stampedAt!)}`;
       raw.font = "600 11px 'Archivo Variable', Arial";
       raw.textAlign = 'left';
       raw.textBaseline = 'middle';
-      const width = raw.measureText(text).width + 14;
+      // A narrow range gets a shorter text, so that it doesn't run under the
+      // next stamp.
+      const room = Math.max(96, right - x);
+      const texts = labelsFor(stamp, is);
+      const text =
+        texts.find((t) => raw.measureText(t).width + 14 <= room) ??
+        texts.at(-1)!;
+      const width = Math.min(room, raw.measureText(text).width + 14);
       const left = Math.max(x, right - width);
       raw.fillRect(left, bottom, width, 18);
       raw.fillStyle = dark ? '#13172a' : '#fbfcff';
-      raw.fillText(text, left + 7, bottom + 9.5);
+      raw.fillText(text, left + 7, bottom + 9.5, width - 10);
       ctx.restore();
     }
   }
