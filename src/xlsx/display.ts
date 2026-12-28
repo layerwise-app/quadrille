@@ -1,4 +1,4 @@
-import { format } from 'numfmt';
+import { dateFromSerial, format, isDateFormat } from 'numfmt';
 import type { Plain } from './cells';
 import type { CellStyle } from './types';
 
@@ -21,3 +21,11 @@ export function showValue(value: Plain, style?: CellStyle): string {
 
 export const showFormula = (formula: string) =>
   formula.startsWith('=') ? formula : `=${formula}`;
+
+/** The calendar day of a date cell, or null for anything else. */
+export function dayOf(value: Plain, style?: CellStyle) {
+  const pattern = style?.n?.pattern;
+  if (value.type !== 'n' || !pattern || !isDateFormat(pattern)) return null;
+  const [year, month, day] = dateFromSerial(Number(value.value)) ?? [];
+  return year && month && day ? { year, month, day } : null;
+}

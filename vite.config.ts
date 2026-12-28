@@ -43,6 +43,7 @@ export default defineConfig({
         'data-validation',
         'drawing',
         'filter',
+        'find-replace',
         'hyper-link',
         'note',
         'sort',

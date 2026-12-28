@@ -34,6 +34,7 @@
     "@univerjs/preset-sheets-data-validation": "1.7.0",
     "@univerjs/preset-sheets-drawing": "1.7.0",
     "@univerjs/preset-sheets-filter": "1.7.0",
+    "@univerjs/preset-sheets-find-replace": "1.7.0",
     "@univerjs/preset-sheets-hyper-link": "1.7.0",
     "@univerjs/preset-sheets-note": "1.7.0",
     "@univerjs/preset-sheets-sort": "1.7.0",

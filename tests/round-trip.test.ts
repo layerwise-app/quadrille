@@ -52,6 +52,48 @@ describe('a downloaded file', () => {
     expect(text(out, 'xl/workbook.xml')).toMatch(/fullCalcOnLoad="1"/);
   });
 
+  it('writes a table filter, reads it back, and can drop it again', () => {
+    const bytes = sample('Stock count');
+    const set = (list: unknown[], hidden: number[]) => {
+      const { snapshot } = open(bytes);
+      const id = snapshot.sheetOrder[0]!;
+      const entry = snapshot.resources!.find((r) => r.name === RESOURCE.tables)!;
+      const tables = JSON.parse(entry.data);
+      tables[id].tables[0].filters = { tableColumnFilterList: list };
+      tables[id].tableFilteredOutRows = hidden;
+      entry.data = JSON.stringify(tables);
+      return snapshot;
+    };
+    const { bytes: out, changes } = write(bytes, set([null, null, { filterType: 'manual', values: ['Lamp', 'A & B'] }], [4, 5]));
+    expect(changes.map((c) => c.after)).toEqual(['Table filtered']);
+    expect(problems(out)).toEqual([]);
+    expect(text(out, 'xl/tables/table1.xml')).toContain('<filterColumn colId="2"><filters><filter val="Lamp"/><filter val="A &amp; B"/></filters></filterColumn>');
+    expect(text(out, 'xl/worksheets/sheet1.xml').match(/ hidden="1"/g)).toHaveLength(2);
+
+    const again = open(out);
+    expect(differentParts(out, write(out, again.snapshot).bytes)).toEqual([]);
+    const entry = again.snapshot.resources!.find((r) => r.name === RESOURCE.tables)!;
+    const tables = JSON.parse(entry.data);
+    const own = tables[again.snapshot.sheetOrder[0]!];
+    expect(own.tableFilteredOutRows).toEqual([4, 5]);
+    own.tables[0].filters = { tableColumnFilterList: [] };
+    own.tableFilteredOutRows = [];
+    entry.data = JSON.stringify(tables);
+    const cleared = write(out, again.snapshot).bytes;
+    expect(text(cleared, 'xl/tables/table1.xml')).not.toContain('filterColumn');
+    expect(text(cleared, 'xl/worksheets/sheet1.xml')).not.toContain(' hidden="1"');
+
+    const number = { filterType: 'condition', filterInfo: { conditionType: 'number', compareType: 'between', expectedValue: [5, 10] } };
+    const words = { filterType: 'condition', filterInfo: { conditionType: 'string', compareType: 'contains', expectedValue: 'LED*' } };
+    const days = { filterType: 'condition', filterInfo: { conditionType: 'date', compareType: 'thisMonth' } };
+    const { bytes: rules } = write(bytes, set([null, words, null, null, number, null, null, days], Array.from({ length: 339 }, (_, i) => i + 5)));
+    const table = text(rules, 'xl/tables/table1.xml');
+    expect(problems(rules)).toEqual([]);
+    expect(table).toContain('<customFilter val="*LED~**"/>');
+    expect(table).toContain('<customFilters and="1"><customFilter operator="greaterThanOrEqual" val="5"/><customFilter operator="lessThanOrEqual" val="10"/></customFilters>');
+    expect(table).toMatch(/<filterColumn colId="7"><filters><dateGroupItem year="2026" month="\d+" day="\d+" dateTimeGrouping="day"\/><\/filters>/);
+  });
+
   it('moves a chart, notes, and references when a row is added above', () => {
     const bytes = file('workshop');
     const sheet = sheetNamed(open(bytes), 'Jobs').id;

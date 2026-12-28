@@ -13,6 +13,7 @@ import {
   SetArrayFormulaDataMutation,
   SetTriggerFormulaCalculationStartMutation
 } from '@univerjs/preset-sheets-core';
+import { SheetsFindReplaceController } from '@univerjs/preset-sheets-find-replace';
 import { config } from '~/quadrille.config';
 import { functionNames } from '~/functions';
 import { cellFormula, plainValue, sharedMasters } from '~/xlsx/cells';
@@ -58,6 +59,7 @@ import { differencesIn, type CheckInput } from './compare';
 import type { StampFacts } from './formula.worker';
 import { mountUniver, type Univer } from './mount';
 import { addOp, opFromMutation } from './ops';
+import { scrollByTouch } from './touch';
 import { showListArrows } from './list-arrow';
 import { MarginLine, paper, StrongLines } from './paper';
 import { StampMarks } from './stamp-marks';
@@ -128,6 +130,8 @@ export class EditorSession {
   /** Counts edits, so that saving knows whether something came after it. */
   edits = 0;
 
+  private stopTouch: () => void;
+
   constructor(private options: SessionOptions) {
     this.doc = options.doc;
     this.ops = options.doc.ops;
@@ -149,10 +153,22 @@ export class EditorSession {
     this.commands.beforeCommandExecuted((info, o) => this.before(info, o));
     this.commands.onCommandExecuted((info, o) => this.after(info, o));
     this.load(options.doc.snapshot);
+    this.stopTouch = scrollByTouch(options.container, {
+      selected: () => {
+        const range = this.workbook.getActiveRange();
+        return range
+          ? `${range.getSheetId()}!${range.getRow()}:${range.getColumn()}`
+          : '';
+      },
+      edit: () => {
+        if (!options.readOnly) this.workbook.startEditing();
+      }
+    });
   }
 
   dispose(): void {
     this.disposed = true;
+    this.stopTouch();
     clearTimeout(this.stampTimer);
     clearTimeout(this.checkTimer);
     this.worker.terminate();
@@ -192,7 +208,10 @@ export class EditorSession {
           dispose();
           this.isRendered = true;
           this.showRendered();
-          if (!this.disposed) this.drawPaper(id);
+          if (this.disposed) return;
+          this.drawPaper(id);
+          // Univer starts this seconds later, and Find does nothing until then.
+          this.univer.__getInjector().get(SheetsFindReplaceController);
         }
       );
       return;

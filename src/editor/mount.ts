@@ -11,6 +11,8 @@ import { UniverSheetsDrawingPreset } from '@univerjs/preset-sheets-drawing';
 import drawing from '@univerjs/preset-sheets-drawing/locales/en-US';
 import { UniverSheetsFilterPreset } from '@univerjs/preset-sheets-filter';
 import filter from '@univerjs/preset-sheets-filter/locales/en-US';
+import { UniverSheetsFindReplacePreset } from '@univerjs/preset-sheets-find-replace';
+import findReplace from '@univerjs/preset-sheets-find-replace/locales/en-US';
 import { UniverSheetsHyperLinkPreset } from '@univerjs/preset-sheets-hyper-link';
 import hyperLink from '@univerjs/preset-sheets-hyper-link/locales/en-US';
 import { UniverSheetsNotePreset } from '@univerjs/preset-sheets-note';
@@ -30,6 +32,7 @@ import '@univerjs/preset-sheets-conditional-formatting/lib/index.css';
 import '@univerjs/preset-sheets-data-validation/lib/index.css';
 import '@univerjs/preset-sheets-drawing/lib/index.css';
 import '@univerjs/preset-sheets-filter/lib/index.css';
+import '@univerjs/preset-sheets-find-replace/lib/index.css';
 import '@univerjs/preset-sheets-hyper-link/lib/index.css';
 import '@univerjs/preset-sheets-note/lib/index.css';
 import '@univerjs/preset-sheets-sort/lib/index.css';
@@ -82,6 +85,42 @@ const HIDDEN = [
   'formula-ui.operation.insert-function.database'
 ];
 
+/** Clearer words for a few of Univer's labels. */
+const findWords = findReplace['find-replace'];
+const clearer = {
+  'find-replace': {
+    ...findWords,
+    toolbar: 'Find and replace',
+    dialog: {
+      ...findWords.dialog,
+      title: 'Find and replace',
+      'advanced-finding': 'Replace and more options',
+      'replace-placeholder': 'Replace with',
+      'replace-all': 'Replace all',
+      'case-sensitive': 'Match case',
+      'match-the-whole-cell': 'Match the whole cell',
+      'match-the-whole-word': 'Match whole words',
+      'find-direction': {
+        title: 'Order',
+        row: 'By row',
+        column: 'By column'
+      },
+      'find-scope': {
+        title: 'Look in',
+        'current-sheet': 'This sheet',
+        workbook: 'All sheets'
+      },
+      'find-by': { title: 'Look at', value: 'Values', formula: 'Formulas' },
+      'no-match': 'No match found.',
+      'no-result': 'No match'
+    },
+    replace: {
+      ...findWords.replace,
+      confirm: { title: 'Replace all matches?' }
+    }
+  }
+};
+
 /** A table's name tag covers the cells above it, so it isn't drawn. */
 function withoutTableTags(preset: IPreset): IPreset {
   return {
@@ -125,6 +164,7 @@ export function mountUniver(
         dataValidation,
         drawing,
         filter,
+        clearer,
         hyperLink,
         note,
         sort,
@@ -158,6 +198,7 @@ export function mountUniver(
       UniverSheetsDataValidationPreset(),
       UniverSheetsDrawingPreset(),
       UniverSheetsFilterPreset(),
+      UniverSheetsFindReplacePreset(),
       UniverSheetsHyperLinkPreset(),
       UniverSheetsNotePreset(),
       UniverSheetsSortPreset(),

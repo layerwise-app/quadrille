@@ -43,6 +43,7 @@ import {
   type Sheet,
   type Snapshot,
   type Table,
+  type TableFilter,
   type Tables,
   type TextRun,
   writeResource
@@ -68,7 +69,7 @@ export type ReadOptions = {
   onProgress?: (done: number, label: string) => void;
 };
 
-const isOn = (value: string | undefined) => /^(1|true)$/.test(value ?? '');
+export const isOn = (value: string | undefined) => /^(1|true)$/.test(value ?? '');
 const NO_LIMITS: ReadLimits = { maxCells: Infinity, maxMerges: Infinity };
 
 /** Values a style must state so that column styles don't show through. */
@@ -859,6 +860,49 @@ export function readTable(root: XmlNode, sheetId: string): Table {
   };
 }
 
+const filteredColumns = (table: XmlNode) =>
+  (table.child('autoFilter')?.elements('filterColumn') ?? []).filter(
+    (column) => column.elements().length
+  );
+
+/** A column's chosen values, or null for a kind of filter that's only kept. */
+export function chosenValues(column: XmlNode): string[] | null {
+  const values = column.child('filters');
+  if (!values || values.child('dateGroupItem')) return null;
+  return [
+    ...values.elements('filter').map((f) => f.get('val') ?? ''),
+    ...(isOn(values.get('blank')) ? [''] : [])
+  ];
+}
+
+/** Takes over a table's filters when all of them can be changed here. */
+function readTableFilters(
+  root: XmlNode,
+  table: Table,
+  sheet: Sheet,
+  tables: Tables
+): boolean {
+  const columns = filteredColumns(root);
+  if (!columns.length) return true;
+  const chosen = columns.map(chosenValues);
+  if (chosen.includes(null)) return false;
+  const list: (TableFilter | null)[] = table.columns.map(() => null);
+  columns.forEach((column, i) => {
+    list[Number(column.get('colId') ?? 0)] = {
+      filterType: 'manual',
+      values: chosen[i]!
+    };
+  });
+  table.filters = { tableColumnFilterList: list };
+  // Rows this filter hides are the filter's, not rows somebody hid.
+  for (let r = table.range.startRow + 1; r <= table.range.endRow; r++)
+    if (sheet.rowData?.[r]?.hd) {
+      tables.tableFilteredOutRows.push(r);
+      delete sheet.rowData[r]!.hd;
+    }
+  return true;
+}
+
 function readTables(part: SheetPart, context: SheetContext): void {
   const { pack, report, resources } = context;
   for (const rel of pack.rels(part.part)) {
@@ -878,11 +922,9 @@ function readTables(part: SheetPart, context: SheetContext): void {
         column: table.range.startColumn
       }
     });
-    const filters =
-      root
-        .child('autoFilter')
-        ?.elements('filterColumn')
-        .filter((c) => c.elements().length).length ?? 0;
+    if (readTableFilters(root, table, context.snapshot.sheets[part.id]!, resources.tables[part.id]!))
+      continue;
+    const filters = filteredColumns(root).length;
     addKept(report, 'Filter set on a table', filters, part.id, root.get('ref'));
   }
 }

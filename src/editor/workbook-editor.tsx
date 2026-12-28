@@ -312,6 +312,7 @@ export function WorkbookEditor({
             onPrint={print}
             onShortcuts={() => setShortcuts(true)}
             onFind={find}
+            readOnly={readOnly}
             dark={dark}
             onDark={(on) => setTheme(on ? 'dark' : 'light')}
           >
@@ -468,6 +469,7 @@ function MenuOf({
   children?: ReactNode;
   dark: boolean;
   onDark: (dark: boolean) => void;
+  readOnly: boolean;
   onOpenFile: () => void;
   onNew?: () => void;
   onReceipt?: () => void;
@@ -495,7 +497,7 @@ function MenuOf({
         <MenuLine />
         {children}
         <MenuItem onSelect={on.onFind} shortcut={`${mod}F`}>
-          Find
+          {on.readOnly ? 'Find' : 'Find and replace'}
         </MenuItem>
         {on.onReceipt ? (
           <MenuItem onSelect={on.onReceipt}>Receipt</MenuItem>

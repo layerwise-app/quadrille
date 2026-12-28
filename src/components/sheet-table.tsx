@@ -125,13 +125,22 @@ export function SheetTable({
               const span = spans.get(key);
               const text = showValue(value, style);
               const link = cellLink(cell);
-              // Text runs over empty cells to its right, as in the sheet.
-              const next = columns[i + 1];
+              const looks = look(style, value.type);
+              // Text runs over empty cells beside it, as in the sheet.
+              const empty = (column: number | undefined) =>
+                column !== undefined &&
+                plainValue(sheet.cellData[r]?.[column]).type === '';
+              const isText = value.type === 's' && !span && style?.tb !== 3;
+              const runsLeft =
+                isText && looks.textAlign === 'right' && empty(columns[i - 1]);
               const runs =
-                value.type === 's' &&
-                !span &&
-                next !== undefined &&
-                plainValue(sheet.cellData[r]?.[next]).type === '';
+                isText && looks.textAlign !== 'right' && empty(columns[i + 1]);
+              const content =
+                link && safeUrl(link) && /^(https?:|mailto:)/i.test(link) ? (
+                  <a href={link}>{text}</a>
+                ) : (
+                  text
+                );
               return (
                 <td
                   key={c}
@@ -139,14 +148,16 @@ export function SheetTable({
                   colSpan={span?.columns}
                   className='px-[3px] py-0'
                   style={{
-                    ...look(style, value.type),
-                    overflow: runs ? 'visible' : 'hidden'
+                    ...looks,
+                    overflow: runs || runsLeft ? 'visible' : 'hidden'
                   }}
                 >
-                  {link && safeUrl(link) && /^(https?:|mailto:)/i.test(link) ? (
-                    <a href={link}>{text}</a>
+                  {runsLeft ? (
+                    <span className='flex justify-end'>
+                      <span className='shrink-0'>{content}</span>
+                    </span>
                   ) : (
-                    text
+                    content
                   )}
                 </td>
               );

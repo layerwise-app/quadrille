@@ -62,6 +62,10 @@
 .quadrille-editor :focus-visible {
   outline-offset: -2px;
 }
+.quadrille-editor canvas {
+  touch-action: none;
+}
+
 .quadrille-editor canvas:focus-visible,
 .quadrille-editor [contenteditable]:focus-visible,
 .quadrille-editor [data-u-comp='workbench-layout']:focus-visible {

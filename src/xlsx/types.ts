@@ -210,6 +210,17 @@ export type TableColumn = {
   meta?: Record<string, unknown>;
   style?: Record<string, unknown>;
 };
+/** A column's filter in a table, as Univer keeps it. */
+export type TableFilter = {
+  filterType: 'manual' | 'condition' | 'color' | 'record';
+  /** The displayed values to keep; blanks are an empty text */
+  values?: unknown[];
+  filterInfo?: {
+    conditionType: 'date' | 'number' | 'string' | 'logic';
+    compareType: string;
+    expectedValue?: unknown;
+  };
+};
 export type Table = {
   id: string;
   name: string;
@@ -221,7 +232,7 @@ export type Table = {
     showAutoFilter?: boolean;
     tableStyleId?: string;
   };
-  filters?: { tableColumnFilterList: unknown[] };
+  filters?: { tableColumnFilterList?: (TableFilter | null | undefined)[] };
   columns: TableColumn[];
   meta?: Record<string, unknown>;
 };

@@ -10,7 +10,7 @@ import {
   samePlain,
   sharedMasters,
 } from './cells';
-import { showFormula, showValue } from './display';
+import { dayOf, showFormula, showValue } from './display';
 import { canSpill, functionNames, storedFormula } from './functions-out';
 import { anchorBox, EMU, pixelsToPoints, pixelsToWidth } from './geometry';
 import { OfficePackage, type SheetPart } from './package';
@@ -28,7 +28,7 @@ import {
   type StructuralOp
 } from './refs';
 import { safeUrl } from './links';
-import { drawingEntries, readWorkbook } from './read';
+import { chosenValues, drawingEntries, isOn, readWorkbook } from './read';
 import { cfRuleXml, dvRuleXml, rangesKey, readCfRule } from './rules';
 import {
   attribute,
@@ -63,6 +63,7 @@ import {
   type Sheet,
   type Snapshot,
   type Table,
+  type TableFilter,
   type Tables
 } from './types';
 import { decodeXml, encodeAttr, encodeText, type XmlNode, xml } from './xml';
@@ -1583,12 +1584,107 @@ class Writer {
         node.child('tableStyleInfo')?.set('name', styleB);
         line(after, 'Table style', styleB);
       }
+      if (this.syncTableFilters(node, after, part.id))
+        line(
+          after,
+          before.filters?.tableColumnFilterList?.some(Boolean)
+            ? 'Table filter as opened'
+            : 'Table without a filter',
+          after.filters?.tableColumnFilterList?.some(Boolean)
+            ? 'Table filtered'
+            : 'Table filter cleared'
+        );
     }
     for (const table of now.values()) {
       if (old.has(table.id)) continue;
-      this.createTable(part, root, table);
+      const node = this.createTable(part, root, table);
+      this.syncTableFilters(node, table, part.id);
       line(table, '', `Table ${table.name} added`);
     }
+  }
+
+  /** Writes the filters that changed, and says whether any did. */
+  private syncTableFilters(node: XmlNode, table: Table, sheetId: string): boolean {
+    const list = table.filters?.tableColumnFilterList ?? [];
+    let changed = false;
+    for (let i = 0; i < table.columns.length; i++) {
+      const filter = list[i];
+      const auto = node.child('autoFilter');
+      const old = auto
+        ?.elements('filterColumn')
+        .find((c) => Number(c.get('colId')) === i);
+      const known = old?.elements().length ? chosenValues(old) : [];
+      // A kind of filter that's only kept stays unless another replaces it.
+      if (!filter && !known?.length) continue;
+      if (
+        filter?.filterType === 'manual' &&
+        known?.length &&
+        canonical([...known].sort()) ===
+          canonical((filter.values ?? []).map(String).sort())
+      )
+        continue;
+      changed = true;
+      const inner = filter ? this.filterXml(filter, table, i, sheetId, node.prefix) : '';
+      if (!auto) continue;
+      if (old) {
+        old.setChildren(inner ? [xml(inner)] : []);
+        if (!inner && !isOn(old.get('hiddenButton'))) old.remove();
+      } else if (inner) {
+        const p = node.prefix;
+        const columns = [
+          ...auto.elements('filterColumn'),
+          xml(`<${p}filterColumn colId="${i}">${inner}</${p}filterColumn>`)
+        ].sort((a, b) => Number(a.get('colId')) - Number(b.get('colId')));
+        auto.setChildren([
+          ...columns,
+          ...auto.elements().filter((c) => c.local !== 'filterColumn')
+        ]);
+      }
+    }
+    return changed;
+  }
+
+  private filterXml(
+    filter: TableFilter,
+    table: Table,
+    index: number,
+    sheetId: string,
+    p: string
+  ): string {
+    const custom = customFilter(filter);
+    if (custom)
+      return `<${p}customFilters${custom.and ? ' and="1"' : ''}>${custom.rules
+        .map(([operator, val]) => `<${p}customFilter${operator ? ` operator="${operator}"` : ''} val="${encodeAttr(val)}"/>`)
+        .join('')}</${p}customFilters>`;
+    // Colors, dates, and the like are written as the values they leave.
+    const { snapshot } = this.input;
+    const sheet = snapshot.sheets[sheetId]!;
+    const chosen =
+      filter.filterType === 'manual' ? new Set((filter.values ?? []).map(String)) : null;
+    const hidden = this.filteredRows(snapshot, sheetId);
+    const texts = new Set<string>(chosen ?? []);
+    const days = new Set<string>();
+    const column = table.range.startColumn + index;
+    const last = table.range.endRow - (table.options?.showFooter ? 1 : 0);
+    for (let r = table.range.startRow + 1; r <= last; r++) {
+      const cell = sheet.cellData[r]?.[column];
+      const value = plainValue(cell);
+      const style = cellStyle(cell, snapshot);
+      const text = showValue(value, style);
+      if (chosen ? !chosen.has(text) : hidden.has(r)) continue;
+      const day = dayOf(value, style);
+      // Excel lists dates by year, month, and day.
+      if (day) {
+        days.add(
+          `<${p}dateGroupItem year="${day.year}" month="${day.month}" day="${day.day}" dateTimeGrouping="day"/>`
+        );
+        texts.delete(text);
+      } else texts.add(text);
+    }
+    const blank = texts.delete('');
+    return `<${p}filters${blank ? ' blank="1"' : ''}>${[...texts]
+      .map((v) => `<${p}filter val="${encodeAttr(v)}"/>`)
+      .join('')}${[...days].join('')}</${p}filters>`;
   }
 
   private resizeTable(node: XmlNode, before: Table, after: Table): void {
@@ -1619,7 +1715,7 @@ class Writer {
     columns.set('count', next.length);
   }
 
-  private createTable(part: SheetPart, root: XmlNode, table: Table): void {
+  private createTable(part: SheetPart, root: XmlNode, table: Table): XmlNode {
     const pack = this.pack;
     let id = 1;
     for (const name of pack.zip.names())
@@ -1658,6 +1754,7 @@ class Writer {
     node.set(`${relPrefix(root)}:id`, relId);
     list.append(node);
     list.set('count', list.elements().length);
+    return pack.doc(target).root;
   }
 
   /** A table's column names must equal its heading cells, or Excel repairs. */
@@ -2027,6 +2124,54 @@ function canonical(value: unknown): string {
       );
     return v;
   });
+}
+
+/** A text or number condition as Excel writes it, or null for other kinds. */
+function customFilter({
+  filterType,
+  filterInfo
+}: TableFilter): { and?: boolean; rules: [operator: string, val: string][] } | null {
+  if (filterType !== 'condition' || !filterInfo) return null;
+  const { conditionType, compareType, expectedValue } = filterInfo;
+  if (conditionType === 'string') {
+    const text = String(expectedValue ?? '').replace(/[~*?]/g, '~$&');
+    const rules: Record<string, [string, string]> = {
+      equal: ['', text],
+      notEqual: ['notEqual', text],
+      contains: ['', `*${text}*`],
+      notContains: ['notEqual', `*${text}*`],
+      startsWith: ['', `${text}*`],
+      endsWith: ['', `*${text}`]
+    };
+    const rule = rules[compareType];
+    return rule ? { rules: [rule] } : null;
+  }
+  if (conditionType !== 'number') return null;
+  if (Array.isArray(expectedValue)) {
+    const [low, high] = expectedValue.map(Number).sort((a, b) => a - b).map(String);
+    if (low === undefined || high === undefined) return null;
+    if (compareType === 'between')
+      return {
+        and: true,
+        rules: [
+          ['greaterThanOrEqual', low],
+          ['lessThanOrEqual', high]
+        ]
+      };
+    return compareType === 'notBetween'
+      ? {
+          rules: [
+            ['lessThan', low],
+            ['greaterThan', high]
+          ]
+        }
+      : null;
+  }
+  const value = String(expectedValue);
+  if (compareType === 'equal') return { rules: [['', value]] };
+  return /^(notEqual|(greater|less)Than(OrEqual)?)$/.test(compareType)
+    ? { rules: [[compareType, value]] }
+    : null;
 }
 
 function relPrefix(root: XmlNode): string {
