@@ -268,7 +268,7 @@ function WorkbooksPage() {
             </MenuContent>
           </Menu>
         ) : null}
-        <label className='relative min-w-0 max-md:flex-1'>
+        <label className='relative min-w-0 max-md:w-full'>
           <span className='sr-only'>Search workbooks</span>
           <SearchIcon className='pointer-events-none absolute top-2 left-2 size-3.5 text-soft' />
           <Input
@@ -375,7 +375,9 @@ function WorkbooksPage() {
             {list.isPending
               ? Array.from({ length: 10 }, (_, i) => (
                   <tr key={i} className='h-8' aria-hidden>
-                    <td colSpan={6} />
+                    <td colSpan={4} />
+                    <td className='max-lg:hidden' />
+                    <td className='max-md:hidden' />
                   </tr>
                 ))
               : null}

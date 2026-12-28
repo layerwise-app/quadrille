@@ -153,6 +153,7 @@ export class EditorSession {
     this.commands.beforeCommandExecuted((info, o) => this.before(info, o));
     this.commands.onCommandExecuted((info, o) => this.after(info, o));
     this.load(options.doc.snapshot);
+    options.container.toggleAttribute('data-read-only', options.readOnly);
     this.stopTouch = scrollByTouch(options.container, {
       selected: () => {
         const range = this.workbook.getActiveRange();

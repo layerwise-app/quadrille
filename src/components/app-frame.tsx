@@ -53,7 +53,7 @@ export function AppFrame({
         >
           <Logo className='size-6' />
         </Link>
-        <span className='h-full w-[1.5px] shrink-0 bg-margin' />
+        <span className='h-full w-[1.5px] shrink-0 bg-margin max-md:hidden' />
         <Menu>
           <MenuTrigger asChild>
             <Button

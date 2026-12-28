@@ -215,12 +215,18 @@ export function WorkbookEditor({
     setPrinting({ snapshot: doc.snapshot, sheetId: doc.activeSheet });
   }, [session]);
 
+  const find = useCallback(
+    () => void session?.run('ui.operation.open-find-dialog'),
+    [session]
+  );
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
       if (key === 's') onSaveNow?.();
       else if (key === 'p') print();
+      else if (key === 'f') find();
       else if (key === '/') setShortcuts(true);
       else return;
       event.preventDefault();
@@ -228,11 +234,10 @@ export function WorkbookEditor({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onSaveNow, print]);
+  }, [onSaveNow, print, find]);
 
   const show = (next: PanelName) =>
     setPanel((now) => (now === next ? null : next));
-  const find = () => void session?.run('ui.operation.open-find-dialog');
   const goTo = (place: Place) => {
     session?.goTo(place.sheetId, place);
     if (window.matchMedia('(max-width: 767px)').matches) setPanel(null);

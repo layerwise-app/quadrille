@@ -62,6 +62,11 @@
 .quadrille-editor :focus-visible {
   outline-offset: -2px;
 }
+/* Looking only: nothing to add. */
+.quadrille-editor [data-read-only] [data-u-comp='sheet-bar-append-button'] {
+  display: none;
+}
+
 .quadrille-editor canvas {
   touch-action: none;
 }
@@ -99,9 +104,15 @@
   border-radius: 0 !important;
 }
 
-/* Off, but still readable. */
+/* Off, but still readable. Dialogs and menus open outside the editor. */
 .quadrille-editor button:disabled,
+[data-u-comp='button']:disabled,
 .quadrille-editor [aria-disabled='true'] {
   color: var(--ink-soft) !important;
-  opacity: 0.75;
+  opacity: 1;
+}
+
+[data-u-comp='button']:disabled:not(.univer-bg-transparent) {
+  border-color: var(--line) !important;
+  background: var(--desk) !important;
 }
