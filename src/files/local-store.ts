@@ -27,6 +27,8 @@ export type PendingSave = {
   workbookId: string;
   revision: number;
   changedAt: number;
+  /** The pen this was written with, so a closed tab can go on later */
+  penToken?: string | null;
   doc: Uint8Array;
 };
 

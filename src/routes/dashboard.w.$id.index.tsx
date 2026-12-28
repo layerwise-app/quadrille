@@ -64,7 +64,7 @@ function TeamWorkbookPage({ id }: { id: string }) {
             onGone: () => setProblem('gone'),
             onCopy: (copy) =>
               toast(
-                `Somebody else saved this workbook first. Your changes are in “${copy.name}”.`,
+                `This workbook was being edited somewhere else, so your changes went into a copy: “${copy.name}”.`,
                 {
                   duration: Infinity,
                   closeButton: true,

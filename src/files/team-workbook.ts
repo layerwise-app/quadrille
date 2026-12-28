@@ -33,12 +33,27 @@ export type TeamEvents = {
 };
 
 /**
+ * The pen belongs to 1 tab. It's put here only while the page is away, so it
+ * survives a reload, and a duplicated tab doesn't get a second one.
+ */
+const penPlace = (id: string) => `quadrille-pen-${id}`;
+
+function pickUpPen(id: string): string | null {
+  try {
+    const token = sessionStorage.getItem(penPlace(id));
+    sessionStorage.removeItem(penPlace(id));
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A workbook in a workspace. 1 person edits at a time: the first change takes
  * the pen, saving keeps it, and everybody else reads the newest save every
  * few seconds. The server decides; this only follows.
  */
 export class TeamWorkbook {
-  private token: string | null = null;
   private taking: Promise<void> | null = null;
   private revision: number;
   private saveState: SaveState = 'saved';
@@ -63,13 +78,16 @@ export class TeamWorkbook {
   private constructor(
     readonly id: string,
     private info: Info,
-    private events: TeamEvents
+    private events: TeamEvents,
+    private token: string | null
   ) {
     this.revision = info.revision;
     this.knownStamps = new Set(info.stamps.map((s) => s.id));
     this.schedule();
     window.addEventListener('online', this.online);
     window.addEventListener('offline', this.lost);
+    window.addEventListener('pagehide', this.putDownPen);
+    window.addEventListener('pageshow', this.takeBackPen);
     document.addEventListener('visibilitychange', this.seen);
   }
 
@@ -79,9 +97,15 @@ export class TeamWorkbook {
     events: TeamEvents,
     opened?: OpenedWorkbook
   ): Promise<{ team: TeamWorkbook; workbook: OpenedWorkbook }> {
-    const info = await readWorkbook({ data: { id, penToken: null } });
     const pending = await getPending(id).catch(() => undefined);
-    const team = new TeamWorkbook(id, info, events);
+    const penToken = pickUpPen(id) ?? pending?.penToken ?? null;
+    const info = await readWorkbook({ data: { id, penToken } });
+    const team = new TeamWorkbook(
+      id,
+      info,
+      events,
+      info.pen.holder === 'me' ? penToken : null
+    );
     let stored =
       opened ?? (await readContents(memberUrl(id), info.hasOriginal));
     if (pending && pending.revision === info.revision && info.role !== 'viewer') {
@@ -122,9 +146,23 @@ export class TeamWorkbook {
     clearTimeout(this.timer);
     window.removeEventListener('online', this.online);
     window.removeEventListener('offline', this.lost);
+    window.removeEventListener('pagehide', this.putDownPen);
+    window.removeEventListener('pageshow', this.takeBackPen);
     document.removeEventListener('visibilitychange', this.seen);
+    this.putDownPen();
     void this.autosave.flush().then(() => this.autosave.stop());
   }
+
+  private putDownPen = () => {
+    try {
+      if (this.token) sessionStorage.setItem(penPlace(this.id), this.token);
+    } catch {
+      // Without storage, the pen is free again after a minute.
+    }
+  };
+  private takeBackPen = (event: PageTransitionEvent) => {
+    if (event.persisted) pickUpPen(this.id);
+  };
 
   // Changing and saving -----------------------------------------------------
 
@@ -161,6 +199,7 @@ export class TeamWorkbook {
       workbookId: this.id,
       revision: this.revision,
       changedAt: Date.now(),
+      penToken: this.token,
       doc: packed
     }).catch(() => {});
     if (!navigator.onLine) return this.wentOffline();

@@ -9,6 +9,7 @@ import {
 } from '@univerjs/presets';
 import {
   FormulaExecutedStateType,
+  IRenderManagerService,
   SetArrayFormulaDataMutation,
   SetTriggerFormulaCalculationStartMutation
 } from '@univerjs/preset-sheets-core';
@@ -147,8 +148,10 @@ export class EditorSession {
     this.disposed = true;
     clearTimeout(this.stampTimer);
     clearTimeout(this.checkTimer);
-    this.univer.dispose();
     this.worker.terminate();
+    // Univer has a React root of its own, which can't be unmounted while the
+    // page's React is still working.
+    setTimeout(() => this.univer.dispose());
   }
 
   // Loading ---------------------------------------------------------------
@@ -801,6 +804,15 @@ export class EditorSession {
     this.options.onUpdate();
   }
 
+  /** Paints the canvas again when only something drawn over it changed. */
+  private redraw(): void {
+    this.univer
+      .__getInjector()
+      .get(IRenderManagerService)
+      .getRenderUnitById(this.workbook.getId())
+      ?.mainComponent?.makeForceDirty();
+  }
+
   fingerprint(sheetId: string, range: Range): string {
     return fingerprint(this.withNames(), sheetId, range);
   }
@@ -850,6 +862,7 @@ export class EditorSession {
         .join();
     const before = key(this.stampStates);
     this.stampStates = states;
+    this.redraw();
     if (key(states) === before && !this.loading) return;
     this.worker.postMessage({
       quadrille: 'stamps',

@@ -29,7 +29,7 @@ function labelsFor(stamp: Stamp, state: StampState): string[] {
   const date = shortDate(stamp.stampedAt!);
   const word = state === 'valid' ? 'Approved' : 'Out of date';
   return state === 'valid'
-    ? [`${word}: ${name}, ${date}`, `${name}, ${date}`, `${brief}, ${date}`]
+    ? [`${word}: ${name}, ${date}`, `${name}, ${date}`, `${brief}, ${date}`, brief]
     : [`${word}: ${name}, ${date}`, `${word}: ${brief}`, word];
 }
 

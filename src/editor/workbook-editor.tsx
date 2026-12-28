@@ -313,6 +313,7 @@ export function WorkbookEditor({
           >
             {menu}
           </MenuOf>
+          {canDownload ? (
           <Button
             size='sm'
             aria-pressed={panel === 'changes'}
@@ -320,8 +321,9 @@ export function WorkbookEditor({
             disabled={!session}
             className='max-md:hidden'
           >
-            {canDownload ? 'Download' : 'Changes'}
+            Download
           </Button>
+          ) : null}
         </div>
       </header>
       {notice}
@@ -427,6 +429,7 @@ export function WorkbookEditor({
             Receipt
           </Button>
         ) : null}
+        {canDownload ? (
         <Button
           variant='ghost'
           className='h-10 px-3'
@@ -435,8 +438,9 @@ export function WorkbookEditor({
           onClick={() => show('changes')}
         >
           <DownloadIcon />
-          {canDownload ? 'Download' : 'Changes'}
+          Download
         </Button>
+        ) : null}
       </nav>
       <Shortcuts open={shortcuts} onOpenChange={setShortcuts} />
       {printing ? (
