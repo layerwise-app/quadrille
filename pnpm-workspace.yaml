@@ -13,3 +13,5 @@ overrides:
 allowBuilds:
   esbuild: true
   workerd: true
+  # Its install script only prints a version warning.
+  protobufjs: false
