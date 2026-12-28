@@ -140,7 +140,11 @@ function TeamWorkbookPage({ id }: { id: string }) {
             approverId: stamp.approverId
           }
         });
-        session.editStamps([...session.stamps, { ...stamp, id: made.id }]);
+        // The page may have heard of it from the server already.
+        session.editStamps([
+          ...session.stamps.filter((s) => s.id !== made.id),
+          { ...stamp, id: made.id }
+        ]);
         if (made.sent)
           toast(made.sent === 1 ? 'They got an email.' : `${made.sent} people got an email.`);
       },

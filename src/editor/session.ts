@@ -139,10 +139,11 @@ export class EditorSession {
       type: 'module'
     });
     paper.colors = config.colors[options.dark ? 'dark' : 'light'];
+    options.container.toggleAttribute('data-read-only', options.readOnly);
+    options.container.addEventListener('pointerdown', this.stopMenu, true);
     const { univer, univerAPI } = mountUniver(options.container, {
       dark: options.dark,
       compact: options.compact,
-      readOnly: options.readOnly,
       worker: this.worker
     });
     this.univer = univer;
@@ -153,7 +154,6 @@ export class EditorSession {
     this.commands.beforeCommandExecuted((info, o) => this.before(info, o));
     this.commands.onCommandExecuted((info, o) => this.after(info, o));
     this.load(options.doc.snapshot);
-    options.container.toggleAttribute('data-read-only', options.readOnly);
     this.stopTouch = scrollByTouch(options.container, {
       selected: () => {
         const range = this.workbook.getActiveRange();
@@ -457,8 +457,15 @@ export class EditorSession {
 
   setReadOnly(readOnly: boolean): void {
     this.options.readOnly = readOnly;
+    this.options.container.toggleAttribute('data-read-only', readOnly);
     this.workbook.setEditable(!readOnly);
   }
+
+  /** Nothing in the right-click menu works while somebody else edits. */
+  private stopMenu = (event: PointerEvent) => {
+    if (this.options.readOnly && (event.button === 2 || event.ctrlKey))
+      event.stopPropagation();
+  };
 
   // Guards ------------------------------------------------------------------
 

@@ -11,7 +11,8 @@ import { packDoc, unpackDoc } from '~/workbook/doc';
 import type { Stamp } from '~/workbook/stamps';
 import { clearPending, getPending, setPending } from './local-store';
 import type { OpenedWorkbook } from './opening';
-import { isOffline, memberUrl, readContents, sendSave } from './remote';
+import { memberUrl, readContents, sendSave } from './remote';
+import { isOffline } from './transfer';
 
 type Info = Awaited<ReturnType<typeof readWorkbook>>;
 

@@ -62,7 +62,8 @@
 .quadrille-editor :focus-visible {
   outline-offset: -2px;
 }
-/* Looking only: nothing to add. */
+/* Looking only: the tools come and go with the pen. */
+.quadrille-editor [data-read-only] [data-u-comp='headerbar'],
 .quadrille-editor [data-read-only] [data-u-comp='sheet-bar-append-button'] {
   display: none;
 }

@@ -121,6 +121,24 @@ const clearer = {
   }
 };
 
+/** Univer's own words where they'd puzzle somebody here. */
+const REWORDED: [pattern: RegExp, text: string][] = [
+  [/contact the creator/, 'You’re only looking at this workbook, so nothing was changed.'],
+  [/^Alert$/, 'Looking only'],
+  [/legal link/, 'Enter a web address, such as https://example.com'],
+  [/^ok$/, 'OK']
+];
+
+function reword<T>(words: T): T {
+  if (typeof words === 'string')
+    return (REWORDED.find(([pattern]) => pattern.test(words))?.[1] ?? words) as T;
+  if (!words || typeof words !== 'object') return words;
+  if (Array.isArray(words)) return words.map(reword) as T;
+  return Object.fromEntries(
+    Object.entries(words).map(([key, value]) => [key, reword(value)])
+  ) as T;
+}
+
 /** A table's name tag covers the cells above it, so it isn't drawn. */
 function withoutTableTags(preset: IPreset): IPreset {
   return {
@@ -147,7 +165,6 @@ export function mountUniver(
   options: {
     dark: boolean;
     compact: boolean;
-    readOnly: boolean;
     /** Calculates formulas away from the page */
     worker: Worker;
   }
@@ -158,32 +175,34 @@ export function mountUniver(
     theme: editorTheme(options.dark),
     locale: LocaleType.EN_US,
     locales: {
-      [LocaleType.EN_US]: mergeLocales(
-        core,
-        conditionalFormatting,
-        dataValidation,
-        drawing,
-        filter,
-        clearer,
-        hyperLink,
-        note,
-        sort,
-        table
+      [LocaleType.EN_US]: reword(
+        mergeLocales(
+          core,
+          conditionalFormatting,
+          dataValidation,
+          drawing,
+          filter,
+          clearer,
+          hyperLink,
+          note,
+          sort,
+          table
+        )
       )
     },
     presets: [
       UniverSheetsCorePreset({
         container,
         header: true,
-        toolbar: !options.compact && !options.readOnly,
+        toolbar: !options.compact,
         ribbonType: 'simple',
         formulaBar: true,
-        contextMenu: !options.readOnly,
+        contextMenu: true,
         menu: Object.fromEntries(HIDDEN.map((id) => [id, { hidden: true }])),
         footer: {
           sheetBar: true,
           statisticBar: !options.compact,
-          menus: !options.readOnly && !options.compact,
+          menus: !options.compact,
           zoomSlider: !options.compact
         },
         workerURL: options.worker,
