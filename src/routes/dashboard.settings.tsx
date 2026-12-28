@@ -162,7 +162,7 @@ function PasswordForm() {
   const [error, setError] = useState('');
   return (
     <form
-      className='grid gap-4 sm:grid-cols-2'
+      className='grid items-start gap-4 sm:grid-cols-2'
       onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);

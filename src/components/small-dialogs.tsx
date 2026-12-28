@@ -60,6 +60,9 @@ export function NameDialog({
   );
 }
 
+/** Most keyboards type ' where the name has ’ */
+const plain = (text: string) => text.trim().replace(/[‘’]/g, "'");
+
 /** Asks before something that can't be undone. */
 export function SureDialog({
   title,
@@ -103,7 +106,7 @@ export function SureDialog({
         </Button>
         <Button
           variant='danger'
-          disabled={busy || (typed !== undefined && text !== typed)}
+          disabled={busy || (typed !== undefined && plain(text) !== plain(typed))}
           onClick={async () => {
             setBusy(true);
             await onSure();
