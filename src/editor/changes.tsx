@@ -104,15 +104,31 @@ export function Changes({
   );
 
   const changes = listed?.changes ?? [];
-  const edits = changes.filter((c) => c.kind !== 'custom-function');
-  // Cells that nobody changed, but that the file gets as plain values.
-  const asValues = changes.filter((c) => c.kind === 'custom-function');
+  // Cells that had a value, and get the last value of a function of this app.
+  const isValue = (c: Change) => c.kind === 'custom-function' && c.before !== '';
+  const edits = changes.filter((c) => !isValue(c));
+  const asValues = changes.filter(isValue);
   const groups = new Map<string, Change[]>();
   for (const change of edits)
     groups.set(change.sheetName, [
       ...(groups.get(change.sheetName) ?? []),
       change
     ]);
+
+  const undo = (change: Change) =>
+    canEdit && change.revert ? (
+      <Button
+        variant='ghost'
+        size='icon'
+        className='mt-1'
+        disabled={busy !== null}
+        onClick={() => void putBack(change)}
+        aria-label={`Put back ${change.ref || change.before}`}
+        title='Put back'
+      >
+        <Undo2Icon />
+      </Button>
+    ) : null;
 
   return (
     <Panel
@@ -161,7 +177,7 @@ export function Changes({
           <p className='border-b px-4 py-3 text-pretty text-soft'>
             {edits.length
               ? `${count(edits.length, 'change')} will be written into your file. Everything else stays as it was.`
-              : 'You haven’t changed anything yourself.'}
+              : 'No other cell has changed.'}
             {listed.recalculated
               ? ` ${count(listed.recalculated, 'result')} that depend${listed.recalculated === 1 ? 's' : ''} on them ${listed.recalculated === 1 ? 'is' : 'are'} updated too.`
               : ''}
@@ -174,21 +190,7 @@ export function Changes({
                   key={change.id}
                   change={change}
                   session={session}
-                  action={
-                    canEdit && change.revert ? (
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        className='mt-1'
-                        disabled={busy !== null}
-                        onClick={() => void putBack(change)}
-                        aria-label={`Put back ${change.ref || change.before}`}
-                        title='Put back'
-                      >
-                        <Undo2Icon />
-                      </Button>
-                    ) : null
-                  }
+                  action={undo(change)}
                 />
               ))}
               {list.length > 500 ? (
@@ -211,7 +213,12 @@ export function Changes({
                 not the function.
               </p>
               {asValues.slice(0, 500).map((change) => (
-                <Line key={change.id} change={change} session={session} />
+                <Line
+                  key={change.id}
+                  change={change}
+                  session={session}
+                  action={undo(change)}
+                />
               ))}
             </details>
           ) : null}

@@ -414,8 +414,8 @@ class Writer {
               : formulaA || formulaB
                 ? 'formula'
                 : 'value',
-            before: isCustom && !formulaA ? newText : oldText,
-            after: isCustom ? showValue(valueB, styleB) : newText,
+            before: oldText,
+            after: isCustom ? `${showValue(valueB, styleB)} from ${newText}` : newText,
             revert: { type: 'cell', row: r, column: c, cell: this.detached(a) }
           });
           continue;

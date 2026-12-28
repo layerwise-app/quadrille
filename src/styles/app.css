@@ -105,6 +105,8 @@
     left: calc(var(--gutter) - 1px);
     width: 1.5px;
     background: var(--margin);
+    /* Above the squares of the paper */
+    z-index: 1;
     pointer-events: none;
   }
 }
