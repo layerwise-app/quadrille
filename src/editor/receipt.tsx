@@ -50,20 +50,31 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 /** What came in with a file, line by line. */
 export function Receipt({
-  fileName,
-  report,
-  differences,
-  checked,
-  onGo,
-  onClose
-}: {
+  onClose,
+  ...lines
+}: ReceiptProps & { onClose: () => void }) {
+  return (
+    <Panel title='Receipt' onClose={onClose}>
+      <ReceiptLines {...lines} />
+    </Panel>
+  );
+}
+
+type ReceiptProps = {
   fileName: string | null;
   report: FileReport;
   differences: Difference[];
   checked: boolean;
   onGo: Go;
-  onClose: () => void;
-}) {
+};
+
+export function ReceiptLines({
+  fileName,
+  report,
+  differences,
+  checked,
+  onGo
+}: ReceiptProps) {
   const formulas = report.sheets.reduce((n, s) => n + s.formulas, 0);
   const sheetName = (id: string) =>
     report.sheets.find((s) => s.id === id)?.name ?? '';
@@ -85,7 +96,7 @@ export function Receipt({
   const kept =
     report.charts.length + report.pivots.length + report.kept.length > 0;
   return (
-    <Panel title='Receipt' onClose={onClose}>
+    <>
       <p className='border-b px-4 py-3 text-soft'>
         What came in with{' '}
         <span className='font-medium break-words text-ink'>
@@ -201,6 +212,6 @@ export function Receipt({
           )}
         </Part>
       ) : null}
-    </Panel>
+    </>
   );
 }

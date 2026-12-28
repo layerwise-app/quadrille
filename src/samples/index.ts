@@ -9,7 +9,7 @@ export const samples: Sample[] = [
     id: 'rental-quote',
     file: 'Rental quote.xlsx',
     name: 'Rental quote',
-    about: 'Line items, quantity discounts, a deposit, and tax'
+    about: 'Quantity discounts, a deposit, and tax'
   },
   {
     id: 'stock-count',
@@ -21,7 +21,7 @@ export const samples: Sample[] = [
     id: 'season-budget',
     file: 'Season budget.xlsx',
     name: 'Season budget',
-    about: '12 months of plan and actual, approved by month'
+    about: '12 months, plan against actual'
   },
   {
     id: 'crew-schedule',

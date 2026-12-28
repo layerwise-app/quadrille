@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '~/components/ui/button';
 import { Logo } from '~/components/logo';
 import { PaperGrid, SHEET_SHAPE, type GridShape } from '~/components/paper-grid';
@@ -23,6 +24,12 @@ export function OpeningScreen({
 }) {
   const pick = useFilePicker();
   const { layout, refused } = opening;
+  // The margin line starts where the page has its own.
+  const [margin] = useState(
+    () =>
+      document.querySelector('[data-margin]')?.getBoundingClientRect().left ??
+      SQUARES.left
+  );
   const shape: GridShape = layout
     ? {
         ...SHEET_SHAPE,
@@ -30,7 +37,7 @@ export function OpeningScreen({
         defaultWidth: layout.defaultWidth,
         rowHeight: layout.rowHeight
       }
-    : SQUARES;
+    : { ...SQUARES, left: margin };
   return (
     <div
       role='dialog'
@@ -50,9 +57,13 @@ export function OpeningScreen({
           {opening.fileName.replace(/\.[^.]*$/, '')}
         </p>
       </div>
-      <div className='h-[68px] shrink-0 border-b bg-desk max-sm:h-8' />
+      <div className='h-[68px] shrink-0 border-b bg-desk max-md:h-8' />
       <div className='relative min-h-0 flex-1'>
-        <PaperGrid shape={shape} className='absolute inset-0 h-full w-full' />
+        <PaperGrid
+          shape={shape}
+          headers={layout !== null}
+          className='absolute inset-0 h-full w-full'
+        />
         {refused ? (
           <div className='absolute top-1/4 left-1/2 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-[3px] border border-line-strong border-t-2 border-t-margin bg-popover p-5 shadow-panel'>
             <h2 className='font-heading text-xl text-balance break-words'>

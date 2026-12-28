@@ -85,9 +85,11 @@ export function PaperGrid({
       ctx.fillStyle = colors.paper;
       ctx.fillRect(0, 0, w, h);
       if (headers) {
+        ctx.globalAlpha = ink;
         ctx.fillStyle = colors.desk;
         ctx.fillRect(0, 0, w, state.top);
         ctx.fillRect(0, 0, state.left, h);
+        ctx.globalAlpha = 1;
       }
       const px = 1 / ratio;
       ctx.fillStyle = colors.line;

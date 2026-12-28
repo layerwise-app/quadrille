@@ -1,4 +1,5 @@
 import { createIsomorphicFn } from '@tanstack/react-start';
+import { config } from '~/quadrille.config';
 import { getRequestUrl } from '@tanstack/react-start/server';
 
 type Site = {
@@ -23,11 +24,13 @@ type Site = {
 
 /** What search engines and link previews read about this site. */
 export const site: Site = {
-  name: 'My App',
-  description: 'Built with Layerwise',
+  name: config.name,
+  description:
+    'An online XLSX editor that keeps your file intact: open an Excel file, change it, and download it with only your changes. A Google Sheets alternative you own.',
   url: '',
-  image: '',
-  imageAlt: '',
+  image: '/og-image.png',
+  imageAlt:
+    'A sheet of blue-ruled paper with a red margin line and the words: Open an Excel file, change it, and get the same file back.',
   googleSiteVerification: ''
 };
 
