@@ -13,7 +13,7 @@ import {
 } from './cells';
 import { showFormula, showValue } from './display';
 import { canSpill, functionNames, storedFormula } from './functions-out';
-import { EMU, pixelsToPoints, pixelsToWidth } from './geometry';
+import { anchorBox, EMU, pixelsToPoints, pixelsToWidth } from './geometry';
 import { OfficePackage, type SheetPart } from './package';
 import {
   cellName,
@@ -109,7 +109,9 @@ function place(root: XmlNode, node: XmlNode): XmlNode {
 }
 
 /** The editor keeps only the second one for images that aren't turned. */
-const placeOf = (image: Drawing) =>
+type Placement = { from: Anchor; to: Anchor };
+
+const placeOf = (image: Drawing): Placement =>
   image.sheetTransform ?? image.axisAlignSheetTransform!;
 
 /** Writes a workbook's changes into the file it came from. */
@@ -1733,13 +1735,15 @@ class Writer {
           /^data:image\/(png|jpe?g|gif|bmp|webp);base64,/.test(d.source ?? '')
       )
     );
-    const spot = (d: { from: Anchor; to: Anchor }) =>
-      [d.from, d.to]
-        .map(
-          (p) =>
-            `${p.column}:${Math.round(p.columnOffset / 2)}:${p.row}:${Math.round(p.rowOffset / 2)}`
-        )
-        .join('|');
+    // The editor may write the same place another way, such as the end of 1
+    // column instead of the start of the next, so pixels are compared.
+    const samePlace = (x: Placement, y: Placement) => {
+      const p = anchorBox(now, x.from, x.to);
+      const q = anchorBox(now, y.from, y.to);
+      return (['left', 'top', 'width', 'height'] as const).every(
+        (side) => Math.abs(p[side] - q[side]) <= 2
+      );
+    };
     const sheetName = now.name;
     const note = (d: { from: Anchor }, before: string, after: string) => {
       this.wrote = true;
@@ -1772,12 +1776,12 @@ class Writer {
           note(placeOf(before), 'Image', 'Image removed');
           continue;
         }
-        if (spot(placeOf(before)) === spot(placeOf(after)))
-          continue;
+        if (samePlace(placeOf(before), placeOf(after))) continue;
         const moved = this.anchorXml(
           entry.anchor.prefix,
           placeOf(after),
-          entry.pic.serialize()
+          entry.pic.serialize(),
+          entry.anchor.get('editAs')
         );
         const parent = entry.anchor.parent!;
         parent.insertAfter(xml(moved), entry.anchor);
@@ -1803,12 +1807,13 @@ class Writer {
 
   private anchorXml(
     p: string,
-    { from, to }: { from: Anchor; to: Anchor },
-    content: string
+    { from, to }: Placement,
+    content: string,
+    editAs = 'oneCell'
   ): string {
     const point = (tag: string, a: Anchor) =>
       `<${p}${tag}><${p}col>${a.column}</${p}col><${p}colOff>${Math.round(a.columnOffset * EMU)}</${p}colOff><${p}row>${a.row}</${p}row><${p}rowOff>${Math.round(a.rowOffset * EMU)}</${p}rowOff></${p}${tag}>`;
-    return `<${p}twoCellAnchor editAs="oneCell">${point('from', from)}${point('to', to)}${content}<${p}clientData/></${p}twoCellAnchor>`;
+    return `<${p}twoCellAnchor editAs="${editAs}">${point('from', from)}${point('to', to)}${content}<${p}clientData/></${p}twoCellAnchor>`;
   }
 
   private addImage(
