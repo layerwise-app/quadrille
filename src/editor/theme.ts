@@ -36,7 +36,9 @@ export function editorTheme(dark: boolean): Theme {
           600: '#39426d',
           700: c.penWash,
           800: '#171c33',
-          900: c.paper,
+          // Paper, but 1 step off: Univer writes with this color in the formula
+          // bar and turns it pale, which it wouldn't do with paper itself.
+          900: '#14182b',
           1000: c.desk
         }
       : {

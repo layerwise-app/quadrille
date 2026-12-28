@@ -36,6 +36,7 @@ import '@univerjs/preset-sheets-sort/lib/index.css';
 import '@univerjs/preset-sheets-table/lib/index.css';
 import '~/styles/editor.css';
 import { functionDescriptions, functionExecutors } from './custom-functions';
+import { matchTableButtons } from './table-buttons';
 import { editorTheme } from './theme';
 
 /** Controls for things that aren't written to .xlsx files here. */
@@ -112,6 +113,7 @@ export function mountUniver(
     worker: Worker;
   }
 ) {
+  matchTableButtons();
   return createUniver({
     darkMode: options.dark,
     theme: editorTheme(options.dark),

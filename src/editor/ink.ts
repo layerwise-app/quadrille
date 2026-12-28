@@ -35,14 +35,41 @@ export function darkInk(color: Rgb): Rgb {
   const chroma = max - min;
   // Paper at 1 and ink at 0, on a straight line between the 2.
   const base = PAPER.map((p, i) => INK[i]! + (p - INK[i]!) * light) as Rgb;
-  if (chroma < 0.02) return base.map(Math.round) as Rgb;
+  if (chroma < 0.02) return readable(color, base.map(Math.round) as Rgb);
   const mean = (r + g + b) / 3;
   const strength = 150 * Math.min(1, 0.55 + chroma * 0.45);
-  return [r, g, b].map((c, i) =>
-    Math.round(
-      Math.min(255, Math.max(0, base[i]! + (c - mean) * strength))
-    )
-  ) as Rgb;
+  return readable(
+    color,
+    [r, g, b].map((c, i) =>
+      Math.round(
+        Math.min(255, Math.max(0, base[i]! + (c - mean) * strength))
+      )
+    ) as Rgb
+  );
+}
+
+const luminance = (color: Rgb) => {
+  const [r, g, b] = color.map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  }) as Rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const PAPER_LIGHT = luminance(PAPER);
+
+/** Lightens a color until it stands out as it did on white, up to 5.5:1. */
+function readable(original: Rgb, dark: Rgb): Rgb {
+  const goal = Math.min(5.5, 1.05 / (luminance(original) + 0.05));
+  // Fills are pale on white and stay quiet here too.
+  if (goal < 2.5) return dark;
+  let color = dark;
+  for (
+    let i = 0;
+    i < 20 && (luminance(color) + 0.05) / (PAPER_LIGHT + 0.05) < goal;
+    i++
+  )
+    color = color.map((c) => Math.round(c + (255 - c) * 0.08)) as Rgb;
+  return color;
 }
 
 /** Makes Univer's dark mode draw with this app's paper and ink. */
