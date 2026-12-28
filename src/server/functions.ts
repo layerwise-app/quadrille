@@ -1,11 +1,8 @@
 import { createMiddleware, createServerFn } from '@tanstack/react-start';
-import { getRequestHeaders, getRequestUrl } from '@tanstack/react-start/server';
-import { env } from 'cloudflare:workers';
-import { db } from '~/db';
-import { auth } from '~/lib/auth';
 import { config } from '~/quadrille.config';
-import { Refusal, type Context, type Me } from './context';
+import { Refusal } from './context';
 import * as is from './input';
+import { currentUser, serverContext } from './session';
 import * as stamps from './stamps';
 import * as workbooks from './workbooks';
 import * as workspaces from './workspaces';
@@ -14,20 +11,6 @@ import * as workspaces from './workspaces';
  * Every function a browser can call. Each one checks the session here and
  * the membership, role, or link inside the rule it calls.
  */
-export const serverContext = (): Context => ({
-  db,
-  storage: env.STORAGE,
-  email: env.EMAIL,
-  now: Date.now,
-  origin: getRequestUrl().origin
-});
-
-export async function currentUser(): Promise<Me | null> {
-  const session = await auth.api.getSession({ headers: getRequestHeaders() });
-  if (!session || session.user.banned) return null;
-  const { id, name, email, emailVerified } = session.user;
-  return { id, name, email, emailVerified };
-}
 
 /** Shows what a rule said and nothing about other failures. */
 const plainErrors = createMiddleware({ type: 'function' }).server(

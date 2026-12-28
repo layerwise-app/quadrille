@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { contentResponse, partOf } from '~/server/content';
-import { serverContext } from '~/server/functions';
+import { serverContext } from '~/server/session';
 import { sharedKey } from '~/server/workbooks';
 
 /** A workbook's contents for anybody with its link, while the link is on. */

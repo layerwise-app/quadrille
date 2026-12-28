@@ -387,7 +387,9 @@ const penOf = (
       : book.penUserId === me.id
         ? token !== null && book.penToken === token
           ? ('me' as const)
-          : ('me-elsewhere' as const)
+          : book.penToken === null
+            ? ('given' as const)
+            : ('me-elsewhere' as const)
         : ('other' as const),
     name: held ? (book.penName ?? '') : '',
     until: held ? book.penUntil!.getTime() : null,

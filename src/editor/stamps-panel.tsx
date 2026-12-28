@@ -12,6 +12,8 @@ export type StampActions = {
   approvers: { id: string; name: string }[] | null;
   /** The person using the app, when they may approve this stamp */
   canStamp: (stamp: Stamp) => boolean;
+  /** Whether this person may take a stamp or a request away */
+  canRemove: (stamp: Stamp) => boolean;
   canAsk: boolean;
   request: (stamp: Stamp) => Promise<void>;
   approve: (stamp: Stamp) => Promise<void>;
@@ -127,14 +129,16 @@ export function StampsPanel({
                         </Button>
                       </>
                     ) : null}
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      disabled={busy}
-                      onClick={() => void act(() => actions.remove(stamp))}
-                    >
-                      Remove
-                    </Button>
+                    {actions.canRemove(stamp) ? (
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        disabled={busy}
+                        onClick={() => void act(() => actions.remove(stamp))}
+                      >
+                        Remove
+                      </Button>
+                    ) : null}
                   </div>
                 ) : null}
               </li>

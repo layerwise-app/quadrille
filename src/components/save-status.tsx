@@ -1,3 +1,5 @@
+import type { TeamState } from '~/files/team-workbook';
+import { recent } from '~/lib/format';
 import type { SaveState } from '~/workbook/autosave';
 
 const LOCAL: Record<SaveState, string> = {
@@ -17,6 +19,36 @@ export function LocalStatus({ state }: { state: SaveState }) {
       className={state === 'failed' ? 'text-destructive' : undefined}
     >
       {LOCAL[state]}
+    </span>
+  );
+}
+
+/** Saved, Saving, or Offline, for a workbook in a workspace. */
+export function TeamStatus({ state }: { state: TeamState }) {
+  const { info, save, offline, canEdit } = state;
+  const unsent = save !== 'saved';
+  const [text, title] = offline
+    ? [
+        'Offline',
+        unsent
+          ? 'Your changes are kept in this browser and sent when you’re back online.'
+          : 'You’re not connected.'
+      ]
+    : save === 'failed'
+      ? ['Not saved', 'Your changes are kept in this browser.']
+      : unsent
+        ? ['Saving', 'Changes are sent a moment after you stop.']
+        : [
+            canEdit ? 'Saved' : 'Looking',
+            `${info.updatedBy}, ${recent(info.updatedAt)}`
+          ];
+  return (
+    <span
+      role='status'
+      title={title}
+      className={offline || save === 'failed' ? 'text-destructive' : undefined}
+    >
+      {text}
     </span>
   );
 }

@@ -10,16 +10,38 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardKeepRouteImport } from './routes/dashboard.keep'
+import { Route as DashboardMembersRouteImport } from './routes/dashboard.members'
+import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SheetIdRouteImport } from './routes/sheet.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiSharedTokenRouteImport } from './routes/api/shared/$token'
 import { Route as ApiWorkbooksIdRouteImport } from './routes/api/workbooks/$id'
+import { Route as DashboardWIdIndexRouteImport } from './routes/dashboard.w.$id.index'
+import { Route as DashboardWIdVersionsRouteImport } from './routes/dashboard.w.$id.versions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -27,9 +49,49 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignUpRoute = SignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardKeepRoute = DashboardKeepRouteImport.update({
+  id: '/keep',
+  path: '/keep',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardMembersRoute = DashboardMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const STokenRoute = STokenRouteImport.update({
+  id: '/s/$token',
+  path: '/s/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SheetIdRoute = SheetIdRouteImport.update({
@@ -52,69 +114,155 @@ const ApiWorkbooksIdRoute = ApiWorkbooksIdRouteImport.update({
   path: '/api/workbooks/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardWIdIndexRoute = DashboardWIdIndexRouteImport.update({
+  id: '/w/$id/',
+  path: '/w/$id/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardWIdVersionsRoute = DashboardWIdVersionsRouteImport.update({
+  id: '/w/$id/versions',
+  path: '/w/$id/versions',
+  getParentRoute: () => DashboardRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/dashboard/keep': typeof DashboardKeepRoute
+  '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/s/$token': typeof STokenRoute
   '/sheet/$id': typeof SheetIdRoute
+  '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/shared/$token': typeof ApiSharedTokenRoute
   '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
+  '/dashboard/w/$id/versions': typeof DashboardWIdVersionsRoute
+  '/dashboard/w/$id/': typeof DashboardWIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/dashboard/keep': typeof DashboardKeepRoute
+  '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/s/$token': typeof STokenRoute
   '/sheet/$id': typeof SheetIdRoute
+  '/dashboard': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/shared/$token': typeof ApiSharedTokenRoute
   '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
+  '/dashboard/w/$id/versions': typeof DashboardWIdVersionsRoute
+  '/dashboard/w/$id': typeof DashboardWIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/dashboard/keep': typeof DashboardKeepRoute
+  '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/s/$token': typeof STokenRoute
   '/sheet/$id': typeof SheetIdRoute
+  '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/shared/$token': typeof ApiSharedTokenRoute
   '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
+  '/dashboard/w/$id/versions': typeof DashboardWIdVersionsRoute
+  '/dashboard/w/$id/': typeof DashboardWIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/dashboard'
+    | '/forgot-password'
     | '/robots.txt'
+    | '/sign-in'
+    | '/sign-up'
     | '/sitemap.xml'
+    | '/dashboard/keep'
+    | '/dashboard/members'
+    | '/dashboard/settings'
+    | '/invite/$token'
+    | '/s/$token'
     | '/sheet/$id'
+    | '/dashboard/'
     | '/api/auth/$'
     | '/api/shared/$token'
     | '/api/workbooks/$id'
+    | '/dashboard/w/$id/versions'
+    | '/dashboard/w/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/forgot-password'
     | '/robots.txt'
+    | '/sign-in'
+    | '/sign-up'
     | '/sitemap.xml'
+    | '/dashboard/keep'
+    | '/dashboard/members'
+    | '/dashboard/settings'
+    | '/invite/$token'
+    | '/s/$token'
     | '/sheet/$id'
+    | '/dashboard'
     | '/api/auth/$'
     | '/api/shared/$token'
     | '/api/workbooks/$id'
+    | '/dashboard/w/$id/versions'
+    | '/dashboard/w/$id'
   id:
     | '__root__'
     | '/'
+    | '/dashboard'
+    | '/forgot-password'
     | '/robots.txt'
+    | '/sign-in'
+    | '/sign-up'
     | '/sitemap.xml'
+    | '/dashboard/keep'
+    | '/dashboard/members'
+    | '/dashboard/settings'
+    | '/invite/$token'
+    | '/s/$token'
     | '/sheet/$id'
+    | '/dashboard/'
     | '/api/auth/$'
     | '/api/shared/$token'
     | '/api/workbooks/$id'
+    | '/dashboard/w/$id/versions'
+    | '/dashboard/w/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardRoute: typeof DashboardRouteWithChildren
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SignInRoute: typeof SignInRoute
+  SignUpRoute: typeof SignUpRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  InviteTokenRoute: typeof InviteTokenRoute
+  STokenRoute: typeof STokenRoute
   SheetIdRoute: typeof SheetIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiSharedTokenRoute: typeof ApiSharedTokenRoute
@@ -130,6 +278,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/robots.txt': {
       id: '/robots.txt'
       path: '/robots.txt'
@@ -137,11 +299,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-up': {
+      id: '/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/': {
+      id: '/dashboard/'
+      path: '/'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/keep': {
+      id: '/dashboard/keep'
+      path: '/keep'
+      fullPath: '/dashboard/keep'
+      preLoaderRoute: typeof DashboardKeepRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/members': {
+      id: '/dashboard/members'
+      path: '/members'
+      fullPath: '/dashboard/members'
+      preLoaderRoute: typeof DashboardMembersRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/settings': {
+      id: '/dashboard/settings'
+      path: '/settings'
+      fullPath: '/dashboard/settings'
+      preLoaderRoute: typeof DashboardSettingsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/s/$token': {
+      id: '/s/$token'
+      path: '/s/$token'
+      fullPath: '/s/$token'
+      preLoaderRoute: typeof STokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sheet/$id': {
@@ -172,13 +390,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWorkbooksIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/w/$id/': {
+      id: '/dashboard/w/$id/'
+      path: '/w/$id'
+      fullPath: '/dashboard/w/$id/'
+      preLoaderRoute: typeof DashboardWIdIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/w/$id/versions': {
+      id: '/dashboard/w/$id/versions'
+      path: '/w/$id/versions'
+      fullPath: '/dashboard/w/$id/versions'
+      preLoaderRoute: typeof DashboardWIdVersionsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
+interface DashboardRouteChildren {
+  DashboardKeepRoute: typeof DashboardKeepRoute
+  DashboardMembersRoute: typeof DashboardMembersRoute
+  DashboardSettingsRoute: typeof DashboardSettingsRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardWIdVersionsRoute: typeof DashboardWIdVersionsRoute
+  DashboardWIdIndexRoute: typeof DashboardWIdIndexRoute
+}
+
+const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardKeepRoute: DashboardKeepRoute,
+  DashboardMembersRoute: DashboardMembersRoute,
+  DashboardSettingsRoute: DashboardSettingsRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
+  DashboardWIdVersionsRoute: DashboardWIdVersionsRoute,
+  DashboardWIdIndexRoute: DashboardWIdIndexRoute,
+}
+
+const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
+  DashboardRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardRoute: DashboardRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SignInRoute: SignInRoute,
+  SignUpRoute: SignUpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  InviteTokenRoute: InviteTokenRoute,
+  STokenRoute: STokenRoute,
   SheetIdRoute: SheetIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiSharedTokenRoute: ApiSharedTokenRoute,

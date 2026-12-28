@@ -94,6 +94,7 @@ function LocalWorkbook({ id }: { id: string }) {
     (session: EditorSession): StampActions => ({
       approvers: null,
       canStamp: () => true,
+      canRemove: () => true,
       canAsk: true,
       request: async (stamp) => {
         session.editStamps([...session.stamps, stamp]);

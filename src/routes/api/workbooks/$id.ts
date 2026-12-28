@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { notFound } from '~/server/context';
 import { contentResponse, partOf } from '~/server/content';
-import { currentUser, serverContext } from '~/server/functions';
+import { currentUser, serverContext } from '~/server/session';
 import { contentKey } from '~/server/workbooks';
 
 /** A saved workbook's contents, for members of its workspace. */
