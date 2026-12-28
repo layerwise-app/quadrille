@@ -40,7 +40,7 @@ export function createAutosave({ idle, atMost, save, onState }: Options) {
         if (result !== 'saved') {
           dirty = true;
           onState(result);
-          if (!stopped && result === 'offline') schedule(5000);
+          if (!stopped) schedule(result === 'offline' ? 5000 : 15_000);
         } else if (dirty) {
           onState('waiting');
           if (!stopped) schedule(idle);

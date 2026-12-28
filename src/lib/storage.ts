@@ -179,12 +179,14 @@ export function getStorageErrorCode(error: unknown): StorageErrorCode | null {
 // function that runs `env.STORAGE.completeUpload(upload.id)`.
 export async function uploadToStorage(
   upload: { url: string; headers: Record<string, string> },
-  file: Blob
+  file: Blob,
+  signal?: AbortSignal
 ): Promise<void> {
   const response = await fetch(upload.url, {
     method: 'PUT',
     headers: upload.headers,
-    body: file
+    body: file,
+    signal
   });
   if (!response.ok) {
     throw new Error(`Storage upload failed with status ${response.status}`);

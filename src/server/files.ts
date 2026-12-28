@@ -77,9 +77,19 @@ export async function finishUpload(
   try {
     await context.storage.completeUpload(found.id);
   } catch (error) {
-    throw explain(error);
+    // The first try may have worked and only its answer got lost.
+    if (
+      getStorageErrorCode(error) !== 'UploadNotFound' ||
+      !(await isStored(context, found.key, found.size))
+    )
+      throw explain(error);
   }
   return { key: found.key, size: found.size };
+}
+
+async function isStored(context: Context, key: string, size: number) {
+  const { objects } = await context.storage.list({ prefix: key, limit: 1 });
+  return objects[0]?.key === key && objects[0].size === size;
 }
 
 /** Deletes files that no workbook and no version needs any more. */
