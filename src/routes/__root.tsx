@@ -10,8 +10,8 @@ import type * as React from 'react';
 import { ThemeProvider } from 'next-themes';
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary';
 import { NotFound } from '~/components/NotFound';
-import { Toaster } from '~/components/ui/sonner';
-import { TooltipProvider } from '~/components/ui/tooltip';
+import { Notices } from '~/components/ui/notices';
+import { OpeningProvider } from '~/files/opening';
 import { site } from '~/lib/site';
 import { seo } from '~/utils/seo';
 import '~/styles/app.css';
@@ -48,7 +48,9 @@ export const Route = createRootRouteWithContext<{
 function RootComponent() {
   return (
     <RootDocument>
-      <Outlet />
+      <OpeningProvider>
+        <Outlet />
+      </OpeningProvider>
     </RootDocument>
   );
 }
@@ -66,10 +68,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           enableSystem
           disableTransitionOnChange
         >
-          <TooltipProvider>
-            {children}
-            <Toaster />
-          </TooltipProvider>
+          {children}
+          <Notices />
         </ThemeProvider>
         <Scripts />
       </body>

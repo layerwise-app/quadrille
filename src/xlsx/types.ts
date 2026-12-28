@@ -194,7 +194,7 @@ export type Drawing = {
     flipX?: boolean;
     flipY?: boolean;
   };
-  sheetTransform: { from: Anchor; to: Anchor; angle?: number };
+  sheetTransform?: { from: Anchor; to: Anchor; angle?: number };
   axisAlignSheetTransform?: { from: Anchor; to: Anchor };
   anchorType?: string;
 };
@@ -347,6 +347,7 @@ export type Revert =
   | { type: 'merge'; range: Range; merged: boolean }
   | { type: 'freeze'; rows: number; columns: number }
   | { type: 'removeSheet' }
+  | { type: 'restoreSheet' }
   | { type: 'tabColor'; color: string }
   | { type: 'hiddenSheet'; hidden: boolean }
   | { type: 'gridlines'; shown: boolean }

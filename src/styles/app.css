@@ -1,140 +1,138 @@
 @import 'tailwindcss' source('../');
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
 @import './design-system.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
-  }
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--line);
+  }
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
-    @apply bg-background text-foreground;
-    font-size: var(--font-size, 1rem);
-    font-weight: var(--font-weight-body, 400);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--font-size);
+    font-weight: var(--font-weight-body);
     letter-spacing: var(--letter-spacing);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
   h1,
   h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-weight: var(--font-weight-heading, 600);
+  h3 {
+    font-weight: var(--font-weight-heading);
   }
-  html {
-    @apply font-sans;
+  :focus-visible {
+    outline: 2px solid var(--pen);
+    outline-offset: 2px;
   }
-}
-
-@layer base {
-  html {
-    color-scheme: light dark;
+  ::selection {
+    background: var(--line-strong);
+    color: var(--ink);
   }
-
-  .using-mouse * {
-    outline: none !important;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0s !important;
+      transition-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @theme inline {
-  --font-heading: var(--font-display);
   --font-sans: var(--font-body);
-  --font-mono: var(--font-code, ui-monospace, SFMono-Regular, Menlo, monospace);
-  --tracking-tighter: calc(var(--letter-spacing, 0em) - 0.05em);
-  --tracking-tight: calc(var(--letter-spacing, 0em) - 0.025em);
-  --tracking-normal: var(--letter-spacing, 0em);
-  --tracking-wide: calc(var(--letter-spacing, 0em) + 0.025em);
-  --tracking-wider: calc(var(--letter-spacing, 0em) + 0.05em);
-  --tracking-widest: calc(var(--letter-spacing, 0em) + 0.1em);
-  --text-xs: calc(var(--font-size, 1rem) * 0.75);
-  --text-sm: calc(var(--font-size, 1rem) * 0.875);
-  --text-base: var(--font-size, 1rem);
-  --text-lg: calc(var(--font-size, 1rem) * 1.125);
-  --text-xl: calc(var(--font-size, 1rem) * 1.25);
-  --text-2xl: calc(var(--font-size, 1rem) * 1.5);
-  --text-3xl: calc(var(--font-size, 1rem) * 1.875);
-  --text-4xl: calc(var(--font-size, 1rem) * 2.25);
-  --text-5xl: calc(var(--font-size, 1rem) * 3);
-  --text-6xl: calc(var(--font-size, 1rem) * 3.75);
-  --text-7xl: calc(var(--font-size, 1rem) * 4.5);
-  --text-8xl: calc(var(--font-size, 1rem) * 6);
-  --text-9xl: calc(var(--font-size, 1rem) * 8);
-  --font-weight-normal: var(--font-weight-body, 400);
-  --font-weight-semibold: var(--font-weight-heading, 600);
-  --font-weight-bold: max(700, var(--font-weight-heading, 600));
-  --shadow-2xs: var(--shadow-2xs, 0 1px rgb(0 0 0 / 0.05));
-  --shadow-xs: var(--shadow-xs, 0 1px 2px 0 rgb(0 0 0 / 0.05));
-  --shadow-sm: var(
-    --shadow-sm,
-    0 1px 3px 0 rgb(0 0 0 / 0.1),
-    0 1px 2px -1px rgb(0 0 0 / 0.1)
-  );
-  --shadow: var(
-    --shadow,
-    0 1px 3px 0 rgb(0 0 0 / 0.1),
-    0 1px 2px -1px rgb(0 0 0 / 0.1)
-  );
-  --shadow-md: var(
-    --shadow-md,
-    0 4px 6px -1px rgb(0 0 0 / 0.1),
-    0 2px 4px -2px rgb(0 0 0 / 0.1)
-  );
-  --shadow-lg: var(
-    --shadow-lg,
-    0 10px 15px -3px rgb(0 0 0 / 0.1),
-    0 4px 6px -4px rgb(0 0 0 / 0.1)
-  );
-  --shadow-xl: var(
-    --shadow-xl,
-    0 20px 25px -5px rgb(0 0 0 / 0.1),
-    0 8px 10px -6px rgb(0 0 0 / 0.1)
-  );
-  --shadow-2xl: var(--shadow-2xl, 0 25px 50px -12px rgb(0 0 0 / 0.25));
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
+  --font-heading: var(--font-display);
+  --font-mono: var(--font-code);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-paper: var(--paper);
+  --color-desk: var(--desk);
+  --color-ink: var(--ink);
+  --color-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-margin: var(--margin);
+  --color-pen: var(--pen);
+  --color-wash: var(--pen-wash);
+  --color-stamp: var(--stamp);
+  --color-stamp-old: var(--stamp-old);
+  --radius-sm: calc(var(--radius) * 0.67);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --shadow-panel: var(--shadow-panel);
+}
+
+/*
+ * The margin line: 1 red line that separates what a row is called from what
+ * it says. Pages set --gutter to the width on its left.
+ */
+@utility ledger {
+  --gutter: 7rem;
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--gutter) - 1px);
+    width: 1.5px;
+    background: var(--margin);
+    pointer-events: none;
+  }
+}
+
+/* A line of a slip: a name, dots, and a number at the end. */
+@utility leader {
+  flex: 1;
+  min-width: 1rem;
+  height: 0;
+  border-bottom: 1px dotted var(--line-strong);
+  transform: translateY(-0.28em);
+}
+
+/* The mark of approval: 2 ruled lines, a name, and a date. */
+@utility stamp-mark {
+  border: 1.5px solid currentcolor;
+  outline: 1px solid currentcolor;
+  outline-offset: 1.5px;
+  border-radius: 2px;
+}
+
+/* While a sheet is printed, only its paper is on the page. */
+@media print {
+  html.printing body > :not(.print-view) {
+    display: none !important;
+  }
+  html.printing .print-view {
+    position: static;
+    display: block;
+    background: #fff;
+  }
+  html.printing .print-view * {
+    print-color-adjust: exact;
+  }
 }

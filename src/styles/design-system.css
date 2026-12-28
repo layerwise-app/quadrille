@@ -1,84 +1,128 @@
 /*
- * Design system: colors, fonts, spacing, radius, and shadows for this project.
- * Managed by Layerwise when the project uses a team design system; updates
- * replace this file. Put project-specific overrides in app.css.
+ * Quadrille's design system: French quadrille paper on a bookkeeper's desk.
+ *
+ * Paper and lines are cool, ink is blue-black, and the only structural accent
+ * is the red margin line. Corners stay at 3 px or less, and there are no
+ * gradients. The spreadsheet grid reads the same values from
+ * src/quadrille.config.ts, so change colors there and here together; the test
+ * in tests/design.test.ts fails when they differ.
  */
 
-@import '@fontsource-variable/outfit';
+@import '@fontsource-variable/archivo/standard.css';
+@import '@fontsource-variable/libre-caslon-condensed';
+
+/* Files made in Excel usually ask for Calibri. Carlito has the same widths. */
+@font-face {
+  font-family: Calibri;
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src:
+    local('Calibri'),
+    url('@fontsource/carlito/files/carlito-latin-400-normal.woff2')
+      format('woff2');
+}
+@font-face {
+  font-family: Calibri;
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src:
+    local('Calibri Bold'),
+    url('@fontsource/carlito/files/carlito-latin-700-normal.woff2')
+      format('woff2');
+}
+@font-face {
+  font-family: Calibri;
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  src:
+    local('Calibri Italic'),
+    url('@fontsource/carlito/files/carlito-latin-400-italic.woff2')
+      format('woff2');
+}
 
 :root {
-  --font-body: 'Outfit Variable', sans-serif;
-  --font-display: 'Outfit Variable', sans-serif;
+  --font-body: 'Archivo Variable', 'Arial Narrow', Arial, sans-serif;
+  --font-display: 'Libre Caslon Condensed Variable', 'Times New Roman', serif;
   --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-size: 1rem;
   --font-weight-body: 400;
-  --font-weight-heading: 600;
+  --font-weight-heading: 500;
   --letter-spacing: 0em;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(50% 0.134 242.749);
-  --primary-foreground: #fff;
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+
+  /* Paper and ink */
+  --paper: #fbfcff;
+  --desk: #f1f3fa;
+  --ink: #1a2142;
+  --ink-soft: #535b7c;
+  --line: #d3d8ef;
+  --line-strong: #a9b1de;
+  --margin: #cf4456;
+  --pen: #3444a4;
+  --pen-wash: #e4e8f8;
+  --stamp: #2b3c9b;
+  --stamp-old: #a63a2c;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: #232c5e;
+  --primary-foreground: #fbfcff;
+  --secondary: var(--pen-wash);
+  --secondary-foreground: var(--ink);
+  --muted: var(--desk);
+  --muted-foreground: var(--ink-soft);
+  --accent: var(--pen-wash);
+  --accent-foreground: var(--ink);
+  --destructive: #a83226;
+  --border: var(--line);
+  --input: #8f98c4;
+  --ring: var(--pen);
+  --chart-1: #3444a4;
+  --chart-2: #cf4456;
+  --chart-3: #7a83b8;
+  --chart-4: #a37a26;
+  --chart-5: #3f7788;
+  --radius: 0.1875rem;
   --spacing: 0.25rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(50% 0.134 242.749);
-  --sidebar-primary-foreground: #fff;
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --shadow-panel: 0 1px 0 rgb(26 33 66 / 0.06), 0 8px 24px rgb(26 33 66 / 0.14);
+  --sidebar: var(--desk);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--pen-wash);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--pen);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(74.6% 0.16 232.661);
-  --primary-foreground: oklch(29.3% 0.066 243.157);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(74.6% 0.16 232.661);
-  --sidebar-primary-foreground: oklch(29.3% 0.066 243.157);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --paper: #13172a;
+  --desk: #0e1120;
+  --ink: #dfe4f8;
+  --ink-soft: #a3abcd;
+  --line: #2b3254;
+  --line-strong: #475084;
+  --margin: #d9606f;
+  --pen: #9daaf2;
+  --pen-wash: #232a4b;
+  --stamp: #a9b6ff;
+  --stamp-old: #f0937f;
+
+  --popover: #1a1f36;
+  --primary: #cdd5fb;
+  --primary-foreground: #13172a;
+  --destructive: #f0937f;
+  --input: #626c9f;
+  --chart-1: #9daaf2;
+  --chart-2: #e07886;
+  --chart-3: #6f79b0;
+  --chart-4: #d3ab55;
+  --chart-5: #74b0c1;
+  --shadow-panel: 0 1px 0 rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
 }

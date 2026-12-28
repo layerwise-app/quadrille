@@ -1054,7 +1054,15 @@ function readDrawings(
           transform: { ...box, angle: 0, flipX: false, flipY: false },
           sheetTransform: placement,
           axisAlignSheetTransform: placement,
-          anchorType: anchor.local === 'absoluteAnchor' ? '2' : '1'
+          // Moves and sizes with cells, only moves, or neither
+          anchorType:
+            anchor.local === 'absoluteAnchor' ||
+            anchor.get('editAs') === 'absolute'
+              ? '2'
+              : anchor.local === 'oneCellAnchor' ||
+                  anchor.get('editAs') === 'oneCell'
+                ? '0'
+                : '1'
         };
         const list = (resources.drawings[part.id] ??= { data: {}, order: [] });
         list.data[id] = image;

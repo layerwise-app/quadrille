@@ -99,9 +99,12 @@ export const runsKey = (cell: Cell | null | undefined) =>
     .map((r) => `${r.st}-${r.ed}:${styleKey(r.ts)}`)
     .join('/');
 
-export const sameFormula = (a: string | undefined, b: string | undefined) =>
+export const sameFormula = (
+  a: string | undefined,
+  b: string | undefined,
+  host?: string
+) =>
   a === b ||
   (a !== undefined &&
     b !== undefined &&
-    normalizeFormula(a) === normalizeFormula(b));
-
+    normalizeFormula(a, host) === normalizeFormula(b, host));

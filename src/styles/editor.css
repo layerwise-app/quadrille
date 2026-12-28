@@ -1,0 +1,103 @@
+/*
+ * The spreadsheet's own controls, set in this app's type and lines. The colors
+ * come from src/editor/theme.ts; this file handles shape and density.
+ */
+
+/* Fonts that Excel files often name and few computers have. */
+@font-face {
+  font-family: 'Century Gothic';
+  src: local('Century Gothic'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Calibri Light';
+  src: local('Calibri Light'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Aptos Narrow';
+  src: local('Aptos Narrow'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Aptos';
+  src: local('Aptos'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Segoe UI';
+  src: local('Segoe UI'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Franklin Gothic Book';
+  src: local('Franklin Gothic Book'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Gill Sans MT';
+  src: local('Gill Sans MT'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Tw Cen MT';
+  src: local('Tw Cen MT'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Corbel';
+  src: local('Corbel'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Candara';
+  src: local('Candara'), url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+
+[class*='univer-'] {
+  font-family: var(--font-body);
+}
+
+/* Square corners everywhere: buttons, menus, dialogs, tabs. */
+[class*='univer-rounded']:not([class*='univer-rounded-full']) {
+  border-radius: 3px !important;
+}
+[class*='univer-bg-gradient'],
+[class*='univer-backdrop-blur'] {
+  background-image: none !important;
+  backdrop-filter: none !important;
+}
+
+.quadrille-editor :focus-visible {
+  outline-offset: -2px;
+}
+.quadrille-editor canvas:focus-visible,
+.quadrille-editor [contenteditable]:focus-visible,
+.quadrille-editor [data-u-comp='workbench-layout']:focus-visible {
+  outline: none;
+}
+
+/* Tighter tools, so that more of them fit. */
+.quadrille-editor [data-u-comp='headerbar'] > div:last-child {
+  height: 38px;
+  padding-inline: 6px;
+  justify-content: start;
+}
+.quadrille-editor [data-u-comp='ribbon-toolbar'] > div {
+  gap: 2px;
+  padding-inline: 6px;
+}
+.quadrille-editor [data-u-comp='ribbon-toolbar'] button {
+  min-height: 26px;
+  min-width: 26px;
+}
+.quadrille-editor [data-u-comp='formula-bar'] {
+  font-variant-numeric: tabular-nums;
+}
+.quadrille-editor [data-u-comp='defined-name'] input {
+  font-size: 13px !important;
+}
+
+/* Sheet tabs: the open one carries the margin line, not a shadow. */
+[data-u-comp='slide-tab-item'] {
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+/* Off, but still readable. */
+.quadrille-editor button:disabled,
+.quadrille-editor [aria-disabled='true'] {
+  color: var(--ink-soft) !important;
+  opacity: 0.75;
+}

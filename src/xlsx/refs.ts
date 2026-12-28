@@ -486,7 +486,11 @@ export const displayFormula = (formula: string) =>
   formula.replace(FUTURE_PREFIX, '');
 
 /** Puts formulas in 1 form so that spacing and quoting don't count. */
-export function normalizeFormula(formula: string): string {
+/**
+ * A formula in 1 spelling, for comparing. A reference to `host`, the formula's
+ * own sheet, reads the same with and without the sheet's name.
+ */
+export function normalizeFormula(formula: string, host?: string): string {
   return tokenize(displayFormula(formula).replace(/^=/, ''))
     .map((token) => {
       if (token.kind === 'text')
@@ -495,14 +499,21 @@ export function normalizeFormula(formula: string): string {
           .map((part, i) => (i % 2 ? part : part.replace(/\s+/g, '')))
           .join('');
       if (token.kind === 'ref' || token.kind === 'name') {
-        const rest = token.text.slice(token.prefix.length).toUpperCase();
+        let rest = token.text.slice(token.prefix.length).toUpperCase();
+        // A1:A1 is A1; the editor writes the short form.
+        const [from, to] = rest.split(':');
+        if (token.kind === 'ref' && token.from.row !== undefined && from === to)
+          rest = from!;
         const last =
           token.kind === 'ref' && token.lastSheet ? `:${token.lastSheet}` : '';
-        return token.sheet
+        const own = !last && host !== undefined && same(token.sheet, host);
+        return token.sheet && !own
           ? `'${token.sheet}${last}'!${rest}`.toUpperCase()
           : rest;
       }
       return token.text.replace(/\s+/g, '').toUpperCase();
     })
-    .join('');
+    .join('')
+    // A lost reference is lost with or without the sheet it was on.
+    .replace(/(?:'(?:[^']|'')+'|[\w.\u00C0-\uFFFF]+)!#REF!/g, '#REF!');
 }

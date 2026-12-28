@@ -29,6 +29,33 @@ export default defineConfig({
     },
     tsconfigPaths: true
   },
+  // The editor loads on demand. Naming its packages here keeps the preview from
+  // reloading the first time somebody opens a workbook.
+  optimizeDeps: {
+    include: [
+      '@univerjs/presets',
+      '@univerjs/engine-formula',
+      '@univerjs/preset-sheets-core',
+      '@univerjs/preset-sheets-core/worker',
+      '@univerjs/preset-sheets-core/locales/en-US',
+      ...[
+        'conditional-formatting',
+        'data-validation',
+        'drawing',
+        'filter',
+        'hyper-link',
+        'note',
+        'sort',
+        'table'
+      ].flatMap((name) => [
+        `@univerjs/preset-sheets-${name}`,
+        `@univerjs/preset-sheets-${name}/locales/en-US`
+      ]),
+      'fflate',
+      'idb',
+      'numfmt'
+    ]
+  },
   plugins: [
     layerwise(),
     tailwindcss(),

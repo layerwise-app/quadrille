@@ -57,6 +57,7 @@ import {
   type CfRule,
   type Change,
   type DefinedName,
+  type Drawing,
   type Drawings,
   type DvRule,
   type Filter,
@@ -106,6 +107,10 @@ function place(root: XmlNode, node: XmlNode): XmlNode {
     node
   );
 }
+
+/** The editor keeps only the second one for images that aren't turned. */
+const placeOf = (image: Drawing) =>
+  image.sheetTransform ?? image.axisAlignSheetTransform!;
 
 /** Writes a workbook's changes into the file it came from. */
 export function writeWorkbook(input: WriteInput): WriteResult {
@@ -231,9 +236,7 @@ class Writer {
           : op.type === 'remove'
             ? 'Removed'
             : `Moved before ${label(op.to ?? op.at)}`,
-      ...(op.type === 'move'
-        ? {}
-        : { revert: { type: 'structure' as const, index } })
+      revert: { type: 'structure', index }
     });
   }
 
@@ -250,7 +253,8 @@ class Writer {
           ref: '',
           kind: 'sheet',
           before: sheet.name,
-          after: 'Sheet removed'
+          after: 'Sheet removed',
+          revert: { type: 'restoreSheet' }
         });
       }
     const renames = this.structure.sheets.filter(
@@ -373,7 +377,7 @@ class Writer {
           this.custom.size > 0 &&
           functionNames(formulaB).some((n) => this.custom.has(n));
         const plainText = !formulaA && !formulaB;
-        const changedFormula = !sameFormula(formulaA, formulaB);
+        const changedFormula = !sameFormula(formulaA, formulaB, now.name);
         const changedValue = !samePlain(valueA, valueB);
         const changedText =
           plainText && !changedValue && runsKey(a) !== runsKey(b);
@@ -1355,7 +1359,10 @@ class Writer {
     const out = new Map<string, string>();
     for (const [r, row] of Object.entries(sheet.cellData))
       for (const c in row) {
-        const url = cellLink(row[c as unknown as number]);
+        const cell = row[c as unknown as number];
+        // =HYPERLINK() makes its own link; it isn't one of the sheet's.
+        if (cell?.f || cell?.si) continue;
+        const url = cellLink(cell);
         if (url && safeUrl(url)) out.set(cellName(Number(r), Number(c)), url);
       }
     return out;
@@ -1762,26 +1769,26 @@ class Writer {
         if (!after) {
           entry.anchor.remove();
           this.dropImage(drawingRel.target, entry.pic);
-          note(before.sheetTransform, 'Image', 'Image removed');
+          note(placeOf(before), 'Image', 'Image removed');
           continue;
         }
-        if (spot(before.sheetTransform) === spot(after.sheetTransform))
+        if (spot(placeOf(before)) === spot(placeOf(after)))
           continue;
         const moved = this.anchorXml(
           entry.anchor.prefix,
-          after.sheetTransform,
+          placeOf(after),
           entry.pic.serialize()
         );
         const parent = entry.anchor.parent!;
         parent.insertAfter(xml(moved), entry.anchor);
         entry.anchor.remove();
-        note(after.sheetTransform, 'Image', 'Image moved or resized');
+        note(placeOf(after), 'Image', 'Image moved or resized');
       }
     }
     for (const [id, image] of Object.entries(mine)) {
       if (old[id]) continue;
       this.addImage(part, image);
-      note(image.sheetTransform, '', 'Image added');
+      note(placeOf(image), '', 'Image added');
     }
   }
 
@@ -1806,7 +1813,7 @@ class Writer {
 
   private addImage(
     part: SheetPart,
-    image: { source: string; sheetTransform: { from: Anchor; to: Anchor }; transform: { width: number; height: number } }
+    image: Drawing
   ): void {
     const pack = this.pack;
     const m = /^data:image\/(\w+);base64,(.*)$/s.exec(image.source)!;
@@ -1847,7 +1854,7 @@ class Writer {
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
     const pic = `<${p}pic><${p}nvPicPr><${p}cNvPr id="${id}" name="Picture ${id}"/><${p}cNvPicPr><a:picLocks ${a} noChangeAspect="1"/></${p}cNvPicPr></${p}nvPicPr><${p}blipFill><a:blip ${a} ${r} r:embed="${rel}"/><a:stretch ${a}><a:fillRect/></a:stretch></${p}blipFill><${p}spPr><a:xfrm ${a}><a:off x="0" y="0"/><a:ext ${ext}/></a:xfrm><a:prstGeom ${a} prst="rect"><a:avLst/></a:prstGeom></${p}spPr></${p}pic>`;
     target.append(
-      xml(this.anchorXml(p, image.sheetTransform, pic))
+      xml(this.anchorXml(p, placeOf(image), pic))
     );
   }
 
