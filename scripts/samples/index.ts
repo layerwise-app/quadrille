@@ -1,7 +1,6 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { functionNames } from '~/functions';
 import { samples } from '~/samples';
-import { Zip } from '~/xlsx/zip';
 import type { SampleExtras } from '~/samples/extras';
 import { cellName, contains, parseCell, parseRange } from '~/xlsx/refs';
 import type { Snapshot } from '~/xlsx/types';
@@ -80,12 +79,6 @@ export async function build(): Promise<void> {
         from: [6, 3],
         to: [13, 20]
       });
-    if (id === 'season-budget') {
-      // The home page lists them before it reads the file.
-      const zip = Zip.open(bytes);
-      const parts = zip.names().map((name) => ({ name, size: zip.bytes(name).length }));
-      await writeFile('src/samples/parts.json', `${JSON.stringify({ [id]: parts }, null, 2)}\n`);
-    }
     const sample = samples.find((s) => s.id === id);
     if (!sample) throw new Error(`${id} isn’t in src/samples/index.ts`);
     await writeFile(`public/samples/${sample.file}`, bytes);

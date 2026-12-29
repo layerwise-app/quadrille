@@ -12,6 +12,7 @@ import {
 import { MOVE_MS, reducedMotion } from '~/components/paper-grid';
 import { OpeningScreen } from '~/components/opening-screen';
 import { samples } from '~/samples';
+import { isBlankAddress } from './new-workbook';
 import type { StoredWorkbook } from '~/workbook/doc';
 import type { Layout } from '~/xlsx/read';
 
@@ -51,7 +52,7 @@ export const putOpened = (id: string, workbook: OpenedWorkbook) =>
 export function takeOpened(id: string): OpenedWorkbook | undefined {
   const found = handoff.get(id);
   // React may mount a page twice in development, so it isn't removed at once.
-  setTimeout(() => handoff.delete(id), 5000);
+  setTimeout(() => handoff.delete(id), 100);
   return found;
 }
 
@@ -139,9 +140,10 @@ export function OpeningProvider({ children }: { children: ReactNode }) {
         if (left > 0) await new Promise((r) => setTimeout(r, left));
         if (control.signal.aborted) return;
         update({ progress: 1, label: 'Placing the values' });
-        await navigate(
-          (await (destination.current ?? inThisBrowser)(workbook)) as never
-        );
+        const next = await (destination.current ?? inThisBrowser)(workbook);
+        // Nobody wants to go back to an empty workbook.
+        const replace = isBlankAddress(window.location.pathname);
+        await navigate({ ...next, replace } as never);
       } catch (error) {
         if (control.signal.aborted) return;
         const refused = error instanceof Error && 'reason' in error;
@@ -256,7 +258,7 @@ export function OpeningProvider({ children }: { children: ReactNode }) {
     <Context.Provider value={value}>
       {children}
       {opening ? (
-        <OpeningScreen opening={opening} onClose={close} onFile={openFile} />
+        <OpeningScreen opening={opening} onClose={close} />
       ) : null}
       {dragging && !opening ? (
         <div className='pointer-events-none fixed inset-0 z-[1200] border-[3px] border-[var(--margin)]'>
@@ -269,13 +271,16 @@ export function OpeningProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** What a file picker offers */
+export const FILE_TYPES = '.xlsx,.csv,.tsv,.xls,.xlsm';
+
 /** A button that picks a file, for people who don't drag. */
 export function useFilePicker(): () => void {
   const { openFile } = useOpening();
   return useCallback(() => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.xlsx,.csv,.tsv,.xls,.xlsm';
+    input.accept = FILE_TYPES;
     input.onchange = () => {
       const file = input.files?.[0];
       if (file) openFile(file);

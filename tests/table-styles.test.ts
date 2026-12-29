@@ -11,7 +11,6 @@ import {
 } from '~/xlsx/table-styles';
 import { readResource, RESOURCE, writeResource, type Table, type Tables } from '~/xlsx/types';
 import { OfficePackage } from '~/xlsx/package';
-import homeParts from '~/samples/parts.json';
 import { Zip } from '~/xlsx/zip';
 import { file, open, problems, sample, sheetNamed, text, write } from './helpers/package';
 
@@ -150,12 +149,5 @@ describe('table styles in files', () => {
       for (const part of zip.names().filter((n) => /tables\//.test(n)))
         expect(zip.text(part)).toMatch(/<tableStyleInfo name="TableStyleLight1"[^>]* showRowStripes="0"/);
     }
-  });
-
-  it('lists the parts on the home page as they are in the sample', () => {
-    const zip = Zip.open(sample('Season budget'));
-    expect(homeParts['season-budget']).toEqual(
-      zip.names().map((name) => ({ name, size: zip.bytes(name).length }))
-    );
   });
 });

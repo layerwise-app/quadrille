@@ -44,17 +44,14 @@ const letters = (n: number): string =>
 
 /**
  * Quadrille paper on a canvas. When its shape changes, each line slides to its
- * new place, so a page's own grid turns into the columns of a file.
+ * new place, so an empty sheet turns into the columns of a file.
  */
 export function PaperGrid({
   shape,
-  from,
   headers = true,
   className
 }: {
   shape: GridShape;
-  /** Where the lines come from the first time */
-  from?: GridShape;
   headers?: boolean;
   className?: string;
 }) {
@@ -134,14 +131,7 @@ export function PaperGrid({
       top: target.top
     });
 
-    const start =
-      shown.current ??
-      (from && {
-        x: lines(from, canvas.clientWidth, 'x'),
-        y: lines(from, canvas.clientHeight, 'y'),
-        left: from.left,
-        top: from.top
-      });
+    const start = shown.current;
     if (!start || reducedMotion()) {
       shown.current = goal();
       draw(shown.current, 1);
@@ -183,7 +173,7 @@ export function PaperGrid({
       cancelAnimationFrame(frame);
       watch.disconnect();
     };
-  }, [key, from, headers, resolvedTheme]);
+  }, [key, headers, resolvedTheme]);
 
   return <canvas ref={ref} aria-hidden className={className} />;
 }

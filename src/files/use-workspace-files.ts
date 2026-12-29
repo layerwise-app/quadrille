@@ -1,8 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { toast } from 'sonner';
-import { config } from '~/quadrille.config';
-import { newWorkbook } from '~/workbook/doc';
+import { blankWorkbook } from './new-workbook';
 import { putOpened, useOpening, type OpenedWorkbook } from './opening';
 
 /** While a page shows a workspace, dropped files and new workbooks go there. */
@@ -38,14 +37,12 @@ export function useWorkspaceFiles(
 
   const create = useCallback(async () => {
     if (!workspaceId) return;
-    const name = 'Untitled workbook';
-    const doc = newWorkbook(name, config.fonts.cells, config.fonts.cellSize);
     try {
-      await navigate(await add({ name, doc, original: null }));
+      await navigate(await add(blankWorkbook()));
     } catch (error) {
       toast(error instanceof Error ? error.message : 'That didn’t work.');
     }
   }, [workspaceId, add, navigate]);
 
-  return { create: () => void create() };
+  return { create: workspaceId ? () => void create() : undefined };
 }

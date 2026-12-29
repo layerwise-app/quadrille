@@ -87,7 +87,24 @@ export async function listLocal(): Promise<LocalSummary[]> {
   return all.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export async function saveLocal(
+/** Saves that are being written, so that nobody reads the copy before them */
+const writing = new Map<string, Promise<void>>();
+/** Removed here; an editor that's closing must not bring them back. */
+const removed = new Set<string>();
+
+export function saveLocal(
+  ...what: Parameters<typeof writeLocal>
+): Promise<void> {
+  const [id] = what;
+  if (removed.has(id)) return Promise.resolve();
+  const write = writeLocal(...what).finally(() => {
+    if (writing.get(id) === write) writing.delete(id);
+  });
+  writing.set(id, write);
+  return write;
+}
+
+async function writeLocal(
   id: string,
   name: string,
   doc: WorkbookDoc,
@@ -113,6 +130,7 @@ export async function saveLocal(
 export async function loadLocal(
   id: string
 ): Promise<(StoredWorkbook & LocalSummary) | null> {
+  await writing.get(id)?.catch(() => {});
   const found = await (await open()).get('workbooks', id);
   if (!found) return null;
   return { ...found, doc: await unpackDoc(found.doc) };
@@ -123,6 +141,8 @@ export async function loadLocalRaw(id: string) {
 }
 
 export async function removeLocal(id: string): Promise<void> {
+  removed.add(id);
+  await writing.get(id)?.catch(() => {});
   const db = await open();
   const tx = db.transaction(['workbooks', 'summaries'], 'readwrite');
   await tx.objectStore('workbooks').delete(id);

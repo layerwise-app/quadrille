@@ -11,9 +11,12 @@ import {
   FormulaExecutedStateType,
   IRenderManagerService,
   SetArrayFormulaDataMutation,
-  SetTriggerFormulaCalculationStartMutation
+  SetTriggerFormulaCalculationStartMutation,
+  SheetInterceptorService
 } from '@univerjs/preset-sheets-core';
 import { SheetsFindReplaceController } from '@univerjs/preset-sheets-find-replace';
+import { SHEET_SHAPE } from '~/components/paper-grid';
+import type { View } from '~/files/last-used';
 import { config } from '~/quadrille.config';
 import { functionNames } from '~/functions';
 import { cellFormula, plainValue, sharedMasters } from '~/xlsx/cells';
@@ -86,6 +89,8 @@ export type SessionOptions = {
   original: () => Uint8Array | null;
   /** Something in the workbook changed and should be saved */
   onChange: () => void;
+  /** Somebody started to type into a cell */
+  onEditing?: () => void;
   /** Tells people why something didn't happen */
   onNotice: (message: string) => void;
   /** Stamps, differences, or the list of sheets may have changed */
@@ -108,6 +113,12 @@ type Options = IExecutionOptions & {
   fromFormula?: boolean;
   qdInternal?: boolean;
 };
+
+const SCROLLED = 'sheet.operation.set-scroll';
+const ZOOMED = 'sheet.operation.set-zoom-ratio';
+
+/** Univer's own field for typing into cells */
+const CELL_EDITOR = '__editor___INTERNAL_EDITOR__DOCS_NORMAL';
 
 /** Mutations that change what's shown here and not the workbook. */
 const VIEW_ONLY =
@@ -257,7 +268,8 @@ export class EditorSession {
     this.workbook.getActiveSheet().refreshCanvas();
   }
 
-  private isRendered = false;
+  /** The sheet has been painted, so it has a place and a selection */
+  isRendered = false;
 
   /** Adds the 5th-row lines, the margin, and stamps to the canvas. */
   private drawPaper(id: string): void {
@@ -341,6 +353,96 @@ export class EditorSession {
     if (doc.snapshot.sheets[active]) doc.activeSheet = active;
     this.load(doc.snapshot);
     this.options.onUpdate();
+  }
+
+  // Places ----------------------------------------------------------------
+
+  /** Where somebody is now, to come back to later */
+  view(): View | null {
+    const sheet = this.workbook.getActiveSheet();
+    const range = sheet.getActiveRange()?.getRange();
+    const { sheetViewStartRow: top, sheetViewStartColumn: left } =
+      sheet.getScrollState();
+    return range
+      ? {
+          sheetId: sheet.getSheetId(),
+          startRow: range.startRow,
+          startColumn: range.startColumn,
+          endRow: range.endRow,
+          endColumn: range.endColumn,
+          top,
+          left
+        }
+      : null;
+  }
+
+  /** Goes back to where somebody was, as far as it's still there. */
+  goBack(view: View): void {
+    const sheet = this.workbook.getSheetBySheetId(view.sheetId);
+    if (!sheet || sheet.isSheetHidden()) return;
+    this.workbook.setActiveSheet(sheet);
+    const { endRow, endColumn, startRow, startColumn, top, left } = view;
+    if (endRow >= sheet.getMaxRows() || endColumn >= sheet.getMaxColumns()) return;
+    sheet
+      .getRange(
+        startRow,
+        startColumn,
+        endRow - startRow + 1,
+        endColumn - startColumn + 1
+      )
+      .activate();
+    sheet.scrollToCell(top, left);
+  }
+
+  /** Tells how far the sheet was scrolled and zoomed, now and later. */
+  followView(
+    tell: (at: { x: number; y: number; zoom: number }) => void
+  ): () => void {
+    const listener = () => {
+      const sheet = this.workbook.getActiveSheet();
+      const at = sheet.getScrollState();
+      // Only an empty sheet needs this, and its rows and columns are alike.
+      tell({
+        x: at.sheetViewStartColumn * SHEET_SHAPE.defaultWidth + at.offsetX,
+        y: at.sheetViewStartRow * SHEET_SHAPE.rowHeight + at.offsetY,
+        zoom: sheet.getZoom()
+      });
+    };
+    listener();
+    this.viewListeners.add(listener);
+    return () => void this.viewListeners.delete(listener);
+  }
+  private viewListeners = new Set<() => void>();
+
+  /** Writes text into a cell as if somebody had typed it. */
+  enter(row: number, column: number, text: string): void {
+    const workbook = this.workbook.getWorkbook();
+    const sheet = workbook.getActiveSheet();
+    const typed = text.startsWith('=') && text.length > 1
+      ? { f: text, v: null }
+      : { v: text };
+    const cell = this.univer
+      .__getInjector()
+      .get(SheetInterceptorService)
+      .onWriteCell(workbook, sheet, row, column, typed);
+    this.commands.syncExecuteCommand('sheet.command.set-range-values', {
+      unitId: workbook.getUnitId(),
+      subUnitId: sheet.getSheetId(),
+      range: { startRow: row, endRow: row, startColumn: column, endColumn: column },
+      value: cell
+    });
+  }
+
+  /** Takes the keyboard, and goes on with a cell somebody was typing in. */
+  goOn(row: number, column: number, text: string): void {
+    const at = this.workbook.getActiveRange();
+    if (at?.getRow() !== row || at.getColumn() !== column)
+      this.workbook.getActiveSheet().getRange(row, column).activate();
+    document.getElementById(CELL_EDITOR)?.focus({ preventScroll: true });
+    if (!text) return;
+    this.workbook.startEditing();
+    // This types, so what the editor does while somebody types happens too.
+    document.execCommand('insertText', false, text);
   }
 
   // Reading ---------------------------------------------------------------
@@ -500,8 +602,13 @@ export class EditorSession {
       .setTheme(editorTheme(dark));
     this.api.toggleDarkMode(dark);
     this.internally(() => {
+      // Not the command, which people would find among the steps to undo
       for (const sheet of this.workbook.getSheets())
-        sheet.setGridLinesColor(paper.colors.line);
+        this.commands.syncExecuteCommand('sheet.mutation.set-gridlines-color', {
+          unitId: this.workbook.getId(),
+          subUnitId: sheet.getSheetId(),
+          color: paper.colors.line
+        });
     });
   }
 
@@ -765,6 +872,13 @@ export class EditorSession {
   private after(info: Readonly<ICommandInfo>, o?: IExecutionOptions): void {
     if (!this.loading && info.id === 'sheet.operation.set-selections')
       this.followSelection();
+    if (info.id === SCROLLED || info.id === ZOOMED)
+      for (const listener of this.viewListeners) listener();
+    if (
+      info.id === 'sheet.operation.set-cell-edit-visible' &&
+      (info.params as { visible?: boolean }).visible
+    )
+      this.options.onEditing?.();
     if (this.disposed || info.type !== CommandType.MUTATION) return;
     if (LAYS_OUT.test(info.id)) this.tableStyles.forget();
     const options = o as Options | undefined;

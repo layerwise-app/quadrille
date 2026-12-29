@@ -1,35 +1,20 @@
-import { useState } from 'react';
 import { Button } from '~/components/ui/button';
 import { Logo } from '~/components/logo';
 import { PaperGrid, SHEET_SHAPE, type GridShape } from '~/components/paper-grid';
+import { FrameBars, FrameFoot } from '~/components/sheet-frame';
 import { useFilePicker, type Opening } from '~/files/opening';
 import { cn } from '~/lib/utils';
 
-/** The paper of the pages, before it becomes a sheet. */
-const SQUARES: GridShape = {
-  left: 46,
-  top: 0,
-  widths: [],
-  defaultWidth: 20,
-  rowHeight: 20
-};
-
+/** Over the page while a file is read; its columns slide into place. */
 export function OpeningScreen({
   opening,
   onClose
 }: {
   opening: Opening;
   onClose: () => void;
-  onFile: (file: File) => void;
 }) {
   const pick = useFilePicker();
   const { layout, refused } = opening;
-  // The margin line starts where the page has its own.
-  const [margin] = useState(
-    () =>
-      document.querySelector('[data-margin]')?.getBoundingClientRect().left ??
-      SQUARES.left
-  );
   const shape: GridShape = layout
     ? {
         ...SHEET_SHAPE,
@@ -37,7 +22,7 @@ export function OpeningScreen({
         defaultWidth: layout.defaultWidth,
         rowHeight: layout.rowHeight
       }
-    : { ...SQUARES, left: margin };
+    : SHEET_SHAPE;
   return (
     <div
       role='dialog'
@@ -57,11 +42,10 @@ export function OpeningScreen({
           {opening.fileName.replace(/\.[^.]*$/, '')}
         </p>
       </div>
-      <div className='h-[68px] shrink-0 border-b bg-desk max-md:h-8' />
+      <FrameBars />
       <div className='relative min-h-0 flex-1'>
         <PaperGrid
           shape={shape}
-          headers={layout !== null}
           className='absolute inset-0 h-full w-full'
         />
         {refused ? (
@@ -99,6 +83,8 @@ export function OpeningScreen({
           </div>
         )}
       </div>
+      <FrameFoot />
+      <div className='h-12 shrink-0 border-t md:hidden' />
     </div>
   );
 }

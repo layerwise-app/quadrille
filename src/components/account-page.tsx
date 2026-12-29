@@ -34,7 +34,7 @@ export function AccountPage({
       <header className='relative flex h-11 items-center'>
         <Link
           to='/'
-          aria-label={`${config.name} home`}
+          aria-label={`Open ${config.name}`}
           className='flex h-full w-[46px] items-center justify-center focus-visible:outline-offset-[-2px]'
         >
           <Logo className='size-6' />
@@ -50,7 +50,7 @@ export function AccountPage({
         </div>
       </main>
       <footer className='relative pb-6 pl-[62px] sm:pl-[106px]'>
-        <PoweredBy />
+        <PoweredBy className='bg-paper px-1' />
       </footer>
     </div>
   );

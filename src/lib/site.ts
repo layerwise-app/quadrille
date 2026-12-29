@@ -30,7 +30,7 @@ export const site: Site = {
   url: '',
   image: '/og-image.png',
   imageAlt:
-    'A sheet of blue-ruled paper with a red margin line and the words: Open an Excel file, change it, and get the same file back.',
+    'A season budget open in Quadrille: a spreadsheet on blue-ruled paper with a red margin line, and 3 months stamped as approved.',
   googleSiteVerification: ''
 };
 

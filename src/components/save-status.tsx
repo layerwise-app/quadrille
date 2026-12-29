@@ -17,7 +17,7 @@ export function LocalStatus({ state }: { state: SaveState }) {
     <span
       role='status'
       title='This file stays on your computer. Nothing is sent to the server.'
-      className={state === 'failed' ? 'text-destructive' : undefined}
+      className={state === 'failed' ? 'text-destructive' : 'max-md:sr-only'}
     >
       {LOCAL[state]}
     </span>

@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { FilesMenu } from '~/components/files-menu';
 import { LoadingSheet, MissingWorkbook } from '~/components/sheet-states';
 import { WorkbookEditor, type EditorHandle } from '~/editor/workbook-editor';
 import type { OpenedWorkbook } from '~/files/opening';
+import { useSession } from '~/lib/auth-client';
 import { config } from '~/quadrille.config';
 import { readShared } from '~/server/functions';
 import { seo } from '~/utils/seo';
@@ -19,7 +21,7 @@ export const Route = createFileRoute('/s/$token')({
     'x-robots-tag': 'noindex',
     'referrer-policy': 'no-referrer'
   }),
-  pendingComponent: LoadingSheet,
+  pendingComponent: () => <LoadingSheet tools={false} />,
   component: SharedPage
 });
 
@@ -31,6 +33,8 @@ function SharedPage() {
   const [failed, setFailed] = useState(false);
   const [workbook, setWorkbook] = useState<OpenedWorkbook | null>(null);
   const editor = useRef<EditorHandle>(null);
+  const { data: session } = useSession();
+  const who = session ? 'member' : 'unknown';
 
   useEffect(() => {
     if (!shared) return;
@@ -74,6 +78,7 @@ function SharedPage() {
       <MissingWorkbook
         title='This link is off'
         message='Whoever shared the workbook turned the link off or replaced it. Ask them for a new one.'
+        action={`Open ${config.name}`}
         onHome={() => void navigate({ to: '/' })}
       />
     );
@@ -86,12 +91,12 @@ function SharedPage() {
         onHome={() => window.location.reload()}
       />
     );
-  if (!workbook) return <LoadingSheet />;
+  if (!workbook) return <LoadingSheet tools={false} />;
   return (
     <WorkbookEditor
       ref={editor}
       workbook={workbook}
-      home='/'
+      files={<FilesMenu who={who} />}
       readOnly
       canDownload={shared.canDownload}
       guardCsv

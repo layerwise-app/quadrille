@@ -9,29 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as SheetRouteImport } from './routes/_sheet'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SheetIndexRouteImport } from './routes/_sheet.index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardKeepRouteImport } from './routes/dashboard.keep'
 import { Route as DashboardMembersRouteImport } from './routes/dashboard.members'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
-import { Route as SheetIdRouteImport } from './routes/sheet.$id'
+import { Route as SheetSheetIdRouteImport } from './routes/_sheet.sheet.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiSharedTokenRouteImport } from './routes/api/shared/$token'
 import { Route as ApiWorkbooksIdRouteImport } from './routes/api/workbooks/$id'
 import { Route as DashboardWIdIndexRouteImport } from './routes/dashboard.w.$id.index'
 import { Route as DashboardWIdVersionsRouteImport } from './routes/dashboard.w.$id.versions'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const SheetRoute = SheetRouteImport.update({
+  id: '/_sheet',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -64,6 +64,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SheetIndexRoute = SheetIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SheetRoute,
+} as any)
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -94,10 +99,10 @@ const STokenRoute = STokenRouteImport.update({
   path: '/s/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SheetIdRoute = SheetIdRouteImport.update({
+const SheetSheetIdRoute = SheetSheetIdRouteImport.update({
   id: '/sheet/$id',
   path: '/sheet/$id',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => SheetRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -126,7 +131,7 @@ const DashboardWIdVersionsRoute = DashboardWIdVersionsRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof SheetIndexRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -138,8 +143,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/s/$token': typeof STokenRoute
-  '/sheet/$id': typeof SheetIdRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/sheet/$id': typeof SheetSheetIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/shared/$token': typeof ApiSharedTokenRoute
   '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
@@ -147,7 +152,6 @@ export interface FileRoutesByFullPath {
   '/dashboard/w/$id/': typeof DashboardWIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sign-in': typeof SignInRoute
@@ -158,8 +162,9 @@ export interface FileRoutesByTo {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/s/$token': typeof STokenRoute
-  '/sheet/$id': typeof SheetIdRoute
+  '/': typeof SheetIndexRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/sheet/$id': typeof SheetSheetIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/shared/$token': typeof ApiSharedTokenRoute
   '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
@@ -168,7 +173,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_sheet': typeof SheetRouteWithChildren
   '/dashboard': typeof DashboardRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -180,8 +185,9 @@ export interface FileRoutesById {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/s/$token': typeof STokenRoute
-  '/sheet/$id': typeof SheetIdRoute
+  '/_sheet/': typeof SheetIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/_sheet/sheet/$id': typeof SheetSheetIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/shared/$token': typeof ApiSharedTokenRoute
   '/api/workbooks/$id': typeof ApiWorkbooksIdRoute
@@ -203,8 +209,8 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/invite/$token'
     | '/s/$token'
-    | '/sheet/$id'
     | '/dashboard/'
+    | '/sheet/$id'
     | '/api/auth/$'
     | '/api/shared/$token'
     | '/api/workbooks/$id'
@@ -212,7 +218,6 @@ export interface FileRouteTypes {
     | '/dashboard/w/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/forgot-password'
     | '/robots.txt'
     | '/sign-in'
@@ -223,8 +228,9 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/invite/$token'
     | '/s/$token'
-    | '/sheet/$id'
+    | '/'
     | '/dashboard'
+    | '/sheet/$id'
     | '/api/auth/$'
     | '/api/shared/$token'
     | '/api/workbooks/$id'
@@ -232,7 +238,7 @@ export interface FileRouteTypes {
     | '/dashboard/w/$id'
   id:
     | '__root__'
-    | '/'
+    | '/_sheet'
     | '/dashboard'
     | '/forgot-password'
     | '/robots.txt'
@@ -244,8 +250,9 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/invite/$token'
     | '/s/$token'
-    | '/sheet/$id'
+    | '/_sheet/'
     | '/dashboard/'
+    | '/_sheet/sheet/$id'
     | '/api/auth/$'
     | '/api/shared/$token'
     | '/api/workbooks/$id'
@@ -254,7 +261,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  SheetRoute: typeof SheetRouteWithChildren
   DashboardRoute: typeof DashboardRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -263,7 +270,6 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   InviteTokenRoute: typeof InviteTokenRoute
   STokenRoute: typeof STokenRoute
-  SheetIdRoute: typeof SheetIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiSharedTokenRoute: typeof ApiSharedTokenRoute
   ApiWorkbooksIdRoute: typeof ApiWorkbooksIdRoute
@@ -271,11 +277,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_sheet': {
+      id: '/_sheet'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof SheetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -320,6 +326,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_sheet/': {
+      id: '/_sheet/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof SheetIndexRouteImport
+      parentRoute: typeof SheetRoute
+    }
     '/dashboard/': {
       id: '/dashboard/'
       path: '/'
@@ -362,12 +375,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof STokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sheet/$id': {
-      id: '/sheet/$id'
+    '/_sheet/sheet/$id': {
+      id: '/_sheet/sheet/$id'
       path: '/sheet/$id'
       fullPath: '/sheet/$id'
-      preLoaderRoute: typeof SheetIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof SheetSheetIdRouteImport
+      parentRoute: typeof SheetRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -407,6 +420,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SheetRouteChildren {
+  SheetIndexRoute: typeof SheetIndexRoute
+  SheetSheetIdRoute: typeof SheetSheetIdRoute
+}
+
+const SheetRouteChildren: SheetRouteChildren = {
+  SheetIndexRoute: SheetIndexRoute,
+  SheetSheetIdRoute: SheetSheetIdRoute,
+}
+
+const SheetRouteWithChildren = SheetRoute._addFileChildren(SheetRouteChildren)
+
 interface DashboardRouteChildren {
   DashboardKeepRoute: typeof DashboardKeepRoute
   DashboardMembersRoute: typeof DashboardMembersRoute
@@ -430,7 +455,7 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 )
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  SheetRoute: SheetRouteWithChildren,
   DashboardRoute: DashboardRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
@@ -439,7 +464,6 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   InviteTokenRoute: InviteTokenRoute,
   STokenRoute: STokenRoute,
-  SheetIdRoute: SheetIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiSharedTokenRoute: ApiSharedTokenRoute,
   ApiWorkbooksIdRoute: ApiWorkbooksIdRoute,

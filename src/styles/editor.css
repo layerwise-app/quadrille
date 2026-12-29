@@ -78,6 +78,13 @@
   outline: none;
 }
 
+/* The link to Layerwise stands at the end of the bottom bar, where it fits. */
+@container (min-width: 701px) {
+  .quadrille-editor footer > section {
+    padding-right: calc(var(--foot-end) + 20px);
+  }
+}
+
 /* Tighter tools, so that more of them fit. */
 .quadrille-editor [data-u-comp='headerbar'] > div:last-child {
   height: 38px;

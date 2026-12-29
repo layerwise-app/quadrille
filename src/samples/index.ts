@@ -1,7 +1,7 @@
 export type Sample = { id: string; file: string; name: string; about: string };
 
 /**
- * The workbooks on the home page. To replace 1, put your .xlsx file in
+ * The workbooks the start hint and the Files menu offer. To replace 1, put your .xlsx file in
  * public/samples and change its line here.
  */
 export const samples: Sample[] = [

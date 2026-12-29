@@ -68,7 +68,7 @@ type ReceiptProps = {
   onGo: Go;
 };
 
-export function ReceiptLines({
+function ReceiptLines({
   fileName,
   report,
   differences,

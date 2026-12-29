@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import {
   DownloadIcon,
   EllipsisIcon,
@@ -19,8 +18,10 @@ import {
   type Ref
 } from 'react';
 import { toast } from 'sonner';
-import { Logo } from '~/components/logo';
-import { PaperGrid, SHEET_SHAPE } from '~/components/paper-grid';
+import { EarlyCell } from '~/components/early-cell';
+import { PoweredBy } from '~/components/powered-by';
+import { SheetFrame, type FrameSheet } from '~/components/sheet-frame';
+import { StartHint } from '~/components/start-hint';
 import { Button } from '~/components/ui/button';
 import {
   Menu,
@@ -30,12 +31,18 @@ import {
   MenuLine,
   MenuTrigger
 } from '~/components/ui/menu';
+import type { View } from '~/files/last-used';
+import { UNTITLED } from '~/files/new-workbook';
 import { useFilePicker, useOpening, type OpenedWorkbook } from '~/files/opening';
+import { cn, modKey } from '~/lib/utils';
 import { config } from '~/quadrille.config';
 import type { WorkbookDoc } from '~/workbook/doc';
 import type { Place, Snapshot } from '~/xlsx/types';
 import { loadSheetFonts } from './fonts';
 import { Changes } from './changes';
+import { DownloadTip, useDownloadTip } from './download-tip';
+import { takeEarly } from './early';
+import { Help } from './help';
 import { Receipt } from './receipt';
 import type { EditorSession } from './session';
 import { Shortcuts } from './shortcuts';
@@ -45,7 +52,7 @@ const PrintView = lazy(() =>
   import('./print-view').then((m) => ({ default: m.PrintView }))
 );
 
-type PanelName = 'receipt' | 'changes' | 'stamps';
+type PanelName = 'receipt' | 'changes' | 'stamps' | 'help';
 
 export type EditorHandle = {
   session: EditorSession | null;
@@ -53,10 +60,19 @@ export type EditorHandle = {
 };
 
 export type WorkbookEditorProps = {
-  workbook: OpenedWorkbook;
+  /** Null while it's looked up; the frame is there already */
+  workbook: OpenedWorkbook | null;
   ref?: Ref<EditorHandle>;
-  /** Where the logo leads */
-  home: '/' | '/dashboard';
+  /** The menu behind the logo */
+  files: ReactNode;
+  /** An empty workbook that nobody touched, with a hint in its cells */
+  isBlank?: boolean;
+  /** Nobody is signed in, so the hint offers it */
+  canSignIn?: boolean;
+  /** Typing works before the editor is there */
+  early?: boolean;
+  /** Where somebody was in this workbook the last time */
+  view?: View | null;
   readOnly: boolean;
   /** Why it can't be edited, or how it's saved */
   status: ReactNode;
@@ -64,8 +80,9 @@ export type WorkbookEditorProps = {
   notice?: ReactNode;
   onName?: (name: string) => void;
   onChange?: () => void;
+  /** Somebody started to type into a cell */
+  onEditing?: () => void;
   onSaveNow?: () => void;
-  onNew?: () => void;
   stampActions?: (session: EditorSession) => StampActions;
   /** Name to suggest on stamps */
   me?: string;
@@ -81,14 +98,18 @@ export type WorkbookEditorProps = {
 export function WorkbookEditor({
   workbook,
   ref,
-  home,
+  files,
+  isBlank = false,
+  canSignIn = false,
+  early = false,
+  view,
   readOnly,
   status,
   notice,
   onName,
   onChange,
+  onEditing,
   onSaveNow,
-  onNew,
   stampActions,
   me = '',
   canDownload = true,
@@ -98,6 +119,8 @@ export function WorkbookEditor({
 }: WorkbookEditorProps) {
   const container = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<EditorSession | null>(null);
+  /** The values are on the screen, and the frame can go */
+  const [isShown, setShown] = useState(false);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   const [panel, setPanel] = useState<PanelName | null>(null);
@@ -106,13 +129,14 @@ export function WorkbookEditor({
     snapshot: Snapshot;
     sheetId: string;
   } | null>(null);
-  const [name, setName] = useState(workbook.name);
+  const [name, setName] = useState(workbook?.name ?? (isBlank ? UNTITLED : ''));
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
-  const { settled, isOpening } = useOpening();
+  const { settled } = useOpening();
   const pickFile = useFilePicker();
-  const latest = useRef({ onChange, readOnly, dark });
-  latest.current = { onChange, readOnly, dark };
+  const tip = useDownloadTip(!!workbook?.original && canDownload && !readOnly);
+  const latest = useRef({ onChange, onEditing, readOnly, dark, view, tip });
+  latest.current = { onChange, onEditing, readOnly, dark, view, tip };
 
   useImperativeHandle(
     ref,
@@ -120,10 +144,13 @@ export function WorkbookEditor({
     [session]
   );
 
-  useEffect(() => setName(workbook.name), [workbook.name]);
+  const given = workbook?.name;
+  useEffect(() => {
+    if (given !== undefined) setName(given);
+  }, [given]);
 
   useEffect(() => {
-    if (import.meta.env.SSR || !container.current) return;
+    if (import.meta.env.SSR || !workbook || !container.current) return;
     let current: EditorSession | null = null;
     let gone = false;
     const compact = window.matchMedia('(max-width: 767px)').matches;
@@ -142,7 +169,11 @@ export function WorkbookEditor({
           compact,
           readOnly: latest.current.readOnly,
           original: () => workbook.original,
-          onChange: () => latest.current.onChange?.(),
+          onChange: () => {
+            latest.current.onChange?.();
+            latest.current.tip.show();
+          },
+          onEditing: () => latest.current.onEditing?.(),
           onNotice: (message) => toast(message, { id: message }),
           onUpdate: () => setVersion((v) => v + 1)
         });
@@ -151,13 +182,17 @@ export function WorkbookEditor({
           (window as { quadrille?: EditorSession }).quadrille = current;
         await current.rendered;
         if (gone) return;
+        if (latest.current.view) current.goBack(latest.current.view);
         // The values are painted 2 frames later.
         requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
+          requestAnimationFrame(async () => {
+            if (gone || !current) return;
+            if (early) await takeEarly(current);
             if (gone) return;
+            setShown(true);
             settled();
             const report = workbook.doc.report;
-            if (report && !workbook.doc.checked && !gone) {
+            if (report && !workbook.doc.checked) {
               if (!compact) setPanel('receipt');
               setTimeout(() => void current?.compare(), 300);
             }
@@ -174,9 +209,10 @@ export function WorkbookEditor({
       current?.dispose();
       host.remove();
       setSession(null);
+      setShown(false);
     };
     // The editor is started again only for another workbook.
-  }, [workbook, settled]);
+  }, [workbook, early, settled]);
 
   useEffect(() => session?.setDark(dark), [session, dark]);
   useEffect(() => session?.setReadOnly(readOnly), [session, readOnly]);
@@ -185,7 +221,7 @@ export function WorkbookEditor({
     if (!session) return;
     try {
       const { buildFile, saveAs, XLSX_TYPE } = await import('~/files/client');
-      const { bytes } = await buildFile(session.writeInput(workbook.original));
+      const { bytes } = await buildFile(session.writeInput(workbook!.original));
       saveAs(bytes, `${fileName(name)}.xlsx`, XLSX_TYPE);
     } catch (error) {
       console.error(error);
@@ -224,7 +260,8 @@ export function WorkbookEditor({
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
-      if (key === 's') onSaveNow?.();
+      if (key === 'o' && !event.shiftKey) pickFile();
+      else if (key === 's') onSaveNow?.();
       else if (key === 'p') print();
       else if (key === 'f') find();
       else if (key === '/') setShortcuts(true);
@@ -234,7 +271,7 @@ export function WorkbookEditor({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onSaveNow, print, find]);
+  }, [onSaveNow, print, find, pickFile]);
 
   const show = (next: PanelName) =>
     setPanel((now) => (now === next ? null : next));
@@ -242,7 +279,7 @@ export function WorkbookEditor({
     session?.goTo(place.sheetId, place);
     if (window.matchMedia('(max-width: 767px)').matches) setPanel(null);
   };
-  const report = session?.report ?? workbook.doc.report;
+  const report = session?.report ?? workbook?.doc.report;
   const withStamps =
     config.features.stamps &&
     (stampActions !== undefined || (session?.stamps.length ?? 0) > 0);
@@ -250,16 +287,14 @@ export function WorkbookEditor({
   return (
     <div className='flex h-dvh flex-col overflow-hidden bg-paper'>
       <header className='flex h-11 shrink-0 items-center border-b'>
-        <Link
-          to={home}
-          aria-label={home === '/' ? `${config.name} home` : 'All workbooks'}
-          className='flex h-full w-[46px] shrink-0 items-center justify-center hover:bg-wash focus-visible:outline-offset-[-2px]'
-        >
-          <Logo className='size-6' />
-        </Link>
+        {files}
         <span className='h-full w-[1.5px] shrink-0 bg-margin' />
         <div className='flex min-w-0 flex-1 items-baseline gap-3 px-1.5'>
-          <h1 className='min-w-0 text-sm font-semibold'>
+          {/* The hint has the heading of an empty workbook. */}
+          <div
+            {...(isBlank ? {} : { role: 'heading', 'aria-level': 1 })}
+            className={cn('min-w-0 text-sm font-semibold', isBlank && 'frame-start')}
+          >
             {onName ? (
               <input
                 aria-label='Workbook name'
@@ -268,20 +303,20 @@ export function WorkbookEditor({
                 spellCheck={false}
                 onChange={(event) => setName(event.target.value)}
                 onBlur={() => {
-                  const next = name.trim() || workbook.name;
+                  const next = name.trim() || given || UNTITLED;
                   setName(next);
-                  if (next !== workbook.name) onName(next);
+                  if (next !== given) onName(next);
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') event.currentTarget.blur();
-                  if (event.key === 'Escape') setName(workbook.name);
+                  if (event.key === 'Escape') setName(given ?? '');
                 }}
                 className='field-sizing-content max-w-full min-w-12 truncate rounded-[2px] bg-transparent px-1.5 py-1 hover:bg-wash focus:bg-popover focus-visible:outline-offset-0'
               />
             ) : (
               <span className='block truncate px-1.5 py-1'>{name}</span>
             )}
-          </h1>
+          </div>
           <div className='shrink-0 truncate text-xs text-soft'>{status}</div>
         </div>
         <div className='flex shrink-0 items-center gap-1 pr-2'>
@@ -309,13 +344,12 @@ export function WorkbookEditor({
           </div>
           {actions}
           <MenuOf
-            onOpenFile={pickFile}
-            onNew={onNew}
             onReceipt={report ? () => show('receipt') : undefined}
             onStamps={withStamps ? () => show('stamps') : undefined}
             onCsv={canDownload ? () => void downloadCsv() : undefined}
             onPrint={print}
             onShortcuts={() => setShortcuts(true)}
+            onHelp={() => show('help')}
             onFind={find}
             readOnly={readOnly}
             dark={dark}
@@ -324,33 +358,43 @@ export function WorkbookEditor({
             {menu}
           </MenuOf>
           {canDownload ? (
-          <Button
-            size='sm'
-            aria-pressed={panel === 'changes'}
-            onClick={() => show('changes')}
-            disabled={!session}
-            className='max-md:hidden'
-          >
-            Download
-          </Button>
+            <div className='relative max-md:hidden'>
+              <Button
+                size='sm'
+                aria-pressed={panel === 'changes'}
+                onClick={() => show('changes')}
+              >
+                Download
+              </Button>
+              {tip.isOpen ? <DownloadTip className='top-full right-0 mt-2' /> : null}
+            </div>
           ) : null}
         </div>
       </header>
       {notice}
       <div className='flex min-h-0 flex-1'>
-        <div className='relative min-w-0 flex-1'>
+        <div className='@container relative min-w-0 flex-1'>
           <div
             ref={container}
-            data-compact-hint
-            className='quadrille-editor absolute inset-0'
+            data-editor-host
+            className='quadrille-editor absolute inset-0 isolate'
           />
-          {!session && !isOpening && !failed ? (
-            <div role='status' className='absolute inset-0 flex flex-col'>
+          {!isShown && !failed ? (
+            <div role='status' data-early={early || undefined}>
               <span className='sr-only'>Loading the editor</span>
-              <div className='h-[68px] shrink-0 border-b bg-desk max-md:h-8' />
-              <PaperGrid shape={SHEET_SHAPE} className='min-h-0 w-full flex-1' />
+              <SheetFrame
+                tools={!readOnly}
+                isNew={isBlank}
+                sheet={workbook && !isBlank ? inView(workbook.doc, view) : null}
+              >
+                {early ? <EarlyCell /> : null}
+              </SheetFrame>
             </div>
           ) : null}
+          {isBlank && !failed ? (
+            <StartHint session={isShown ? session : null} canSignIn={canSignIn} />
+          ) : null}
+          <PoweredBy className='absolute right-3 bottom-2.5 max-md:hidden @max-[700px]:hidden' />
           {failed ? (
             <div
               role='alert'
@@ -366,7 +410,7 @@ export function WorkbookEditor({
             </div>
           ) : null}
         </div>
-        {session && panel === 'receipt' && report ? (
+        {session && workbook && panel === 'receipt' && report ? (
           <Receipt
             fileName={workbook.doc.fileName}
             report={report}
@@ -376,7 +420,7 @@ export function WorkbookEditor({
             onClose={() => setPanel(null)}
           />
         ) : null}
-        {session && panel === 'changes' ? (
+        {session && workbook && panel === 'changes' ? (
           <Changes
             session={session}
             version={version}
@@ -387,6 +431,7 @@ export function WorkbookEditor({
             onClose={() => setPanel(null)}
           />
         ) : null}
+        {panel === 'help' ? <Help onClose={() => setPanel(null)} /> : null}
         {session && panel === 'stamps' ? (
           <StampsPanel
             session={session}
@@ -440,16 +485,18 @@ export function WorkbookEditor({
           </Button>
         ) : null}
         {canDownload ? (
-        <Button
-          variant='ghost'
-          className='h-10 px-3'
-          aria-pressed={panel === 'changes'}
-          disabled={!session}
-          onClick={() => show('changes')}
-        >
-          <DownloadIcon />
-          Download
-        </Button>
+          <div className='relative'>
+            <Button
+              variant='ghost'
+              className='h-10 px-3'
+              aria-pressed={panel === 'changes'}
+              onClick={() => show('changes')}
+            >
+              <DownloadIcon />
+              Download
+            </Button>
+            {tip.isOpen ? <DownloadTip className='right-0 bottom-full mb-2' /> : null}
+          </div>
         ) : null}
       </nav>
       <Shortcuts open={shortcuts} onOpenChange={setShortcuts} />
@@ -460,6 +507,28 @@ export function WorkbookEditor({
       ) : null}
     </div>
   );
+}
+
+/** What the frame shows of a workbook until the editor does */
+function inView({ snapshot, activeSheet }: WorkbookDoc, view?: View | null): FrameSheet | null {
+  const sheet = snapshot.sheets[view?.sheetId ?? activeSheet];
+  if (!sheet || (sheet.zoomRatio ?? 1) !== 1) return null;
+  const isFrozen = !!sheet.freeze && (sheet.freeze.xSplit > 0 || sheet.freeze.ySplit > 0);
+  const row = isFrozen ? 0 : (view?.top ?? 0);
+  const column = isFrozen ? 0 : (view?.left ?? 0);
+  return {
+    row,
+    column,
+    gridLines: sheet.showGridlines !== 0,
+    widths: Array.from({ length: 48 }, (_, i) => {
+      const info = sheet.columnData?.[column + i];
+      return info?.hd ? 0 : (info?.w ?? sheet.defaultColumnWidth ?? 80);
+    }),
+    heights: Array.from({ length: 108 }, (_, i) => {
+      const info = sheet.rowData?.[row + i];
+      return info?.hd ? 0 : (info?.ah ?? info?.h ?? sheet.defaultRowHeight ?? 20);
+    })
+  };
 }
 
 const fileName = (name: string) =>
@@ -475,8 +544,7 @@ function MenuOf({
   dark: boolean;
   onDark: (dark: boolean) => void;
   readOnly: boolean;
-  onOpenFile: () => void;
-  onNew?: () => void;
+  onHelp: () => void;
   onReceipt?: () => void;
   onStamps?: () => void;
   onCsv?: () => void;
@@ -484,11 +552,7 @@ function MenuOf({
   onShortcuts: () => void;
   onFind: () => void;
 }) {
-  const mod =
-    typeof navigator !== 'undefined' &&
-    /Mac|iPhone|iPad/.test(navigator.userAgent)
-      ? '⌘'
-      : 'Ctrl+';
+  const mod = modKey();
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -497,9 +561,6 @@ function MenuOf({
         </Button>
       </MenuTrigger>
       <MenuContent align='end' className='w-64'>
-        <MenuItem onSelect={on.onOpenFile}>Open a file</MenuItem>
-        {on.onNew ? <MenuItem onSelect={on.onNew}>New workbook</MenuItem> : null}
-        <MenuLine />
         {children}
         <MenuItem onSelect={on.onFind} shortcut={`${mod}F`}>
           {on.readOnly ? 'Find' : 'Find and replace'}
@@ -516,6 +577,7 @@ function MenuOf({
           Print or save as PDF
         </MenuItem>
         <MenuLine />
+        <MenuItem onSelect={on.onHelp}>Help</MenuItem>
         <MenuItem onSelect={on.onShortcuts} shortcut={`${mod}/`}>
           Keyboard shortcuts
         </MenuItem>
@@ -524,17 +586,6 @@ function MenuOf({
             Dark paper
           </MenuCheck>
         ) : null}
-        <MenuLine />
-        <MenuItem asChild>
-          <a
-            href='https://layerwise.app'
-            target='_blank'
-            rel='noopener'
-            className='text-soft'
-          >
-            Powered by Layerwise
-          </a>
-        </MenuItem>
       </MenuContent>
     </Menu>
   );

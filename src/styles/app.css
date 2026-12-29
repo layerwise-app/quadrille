@@ -92,6 +92,167 @@
 }
 
 /*
+ * The editor's bars and headings, in the colors that src/editor/theme.ts and
+ * the canvas give them. The frame uses them before the editor is there.
+ */
+:root {
+  --bar: var(--paper);
+  --bar-line: var(--line);
+  --sheet: var(--paper);
+  --head: #f6f8fd;
+  --head-on: #e8ebf7;
+  --corner: var(--line-strong);
+  /* Room for the link at the end of the bottom bar */
+  --foot-end: 7.75rem;
+}
+.dark {
+  --bar: #171c33;
+  --bar-line: #39426d;
+  --sheet: #14182b;
+  --head: #161b30;
+  --head-on: #20253e;
+  --corner: var(--ink-soft);
+}
+
+.frame-tools > span[style] {
+  position: relative;
+  flex: none;
+  height: 28px;
+}
+.frame-tools > .line {
+  box-shadow: inset 1px 0 var(--bar-line);
+}
+.frame-tools > .off {
+  color: var(--ink-soft);
+}
+.frame-tools svg {
+  position: absolute;
+}
+.frame-tools > span[style] svg {
+  top: 6px;
+}
+.frame-tools svg[width='12'] {
+  margin-top: 2px;
+}
+.frame-tools b {
+  position: absolute;
+  top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+/* The selected cell of the frame, and what was typed into it so far */
+.frame-cell {
+  position: absolute;
+  display: flex;
+  min-width: 81px;
+  height: 21px;
+  border: 1px solid var(--pen);
+  background: var(--sheet);
+}
+.frame-cell::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  height: 4px;
+  background: var(--pen);
+  outline: 1px solid var(--sheet);
+}
+.frame-cell textarea {
+  field-sizing: content;
+  min-width: 79px;
+  max-width: 60vw;
+  height: 19px;
+  padding: 0 2px;
+  overflow: hidden;
+  background: transparent;
+  outline: none;
+  resize: none;
+  white-space: pre;
+}
+.frame-cell textarea,
+.frame-cells > span {
+  color: var(--ink);
+  font-family: Calibri, var(--font-body);
+  font-size: 11pt;
+  line-height: 19px;
+}
+.frame-cells > span {
+  position: absolute;
+  padding: 1px 3px;
+  white-space: pre;
+}
+
+/*
+ * The start hint. Its rows are the sheet's rows, so the words cover the lines
+ * between the columns and leave those between the rows.
+ */
+.hint-words,
+.hint-action > span {
+  display: block;
+  width: fit-content;
+  margin-left: 1px;
+  margin-bottom: -1px;
+  padding: 1px 0.5rem 0 3px;
+  --row: transparent 0 1px, var(--sheet) 1px 20px;
+  background: repeating-linear-gradient(var(--row));
+  line-height: 20px;
+}
+.hint-action {
+  position: relative;
+  display: block;
+  width: fit-content;
+  height: 20px;
+  cursor: pointer;
+  pointer-events: auto;
+  color: var(--pen);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.hint-action u {
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.hint-action::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+.hint-action:hover > span {
+  --row: transparent 0 1px, var(--pen-wash) 1px 20px;
+}
+/* Pressed while the page is still loading: it opens in a moment. */
+.hint-action:active > span,
+[data-loading] .hint-action:focus > span {
+  --row: transparent 0 1px, var(--line) 1px 20px;
+}
+.hint-action:focus-visible,
+.hint-action:has(:focus-visible) {
+  outline: 2px solid var(--pen);
+  outline-offset: 0;
+}
+@media (max-width: 767px) {
+  .hint-action::after {
+    inset: -10px 0;
+  }
+}
+
+html:not([data-mac]) .mac-only,
+html[data-mac] .not-mac,
+html[data-started] .start-hint,
+html[data-returning] .start-hint {
+  display: none;
+}
+/* Coming back: what's here belongs to an empty workbook, and one is loading. */
+html[data-returning] .frame-start {
+  opacity: 0;
+}
+
+/*
  * The margin line: 1 red line that separates what a row is called from what
  * it says. Pages set --gutter to the width on its left.
  */

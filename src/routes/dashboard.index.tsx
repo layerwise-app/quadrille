@@ -220,6 +220,7 @@ function WorkbooksPage() {
       workspace={workspace}
       workspaces={workspaces}
       user={user}
+      onNew={create}
       side={
         <nav aria-label='Folders' className='text-[13px]'>
           {places.map((p) => (

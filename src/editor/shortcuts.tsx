@@ -35,6 +35,7 @@ const GROUPS: [string, [string, string][]][] = [
   [
     'Workbook',
     [
+      ['Mod+O', 'Open a file'],
       ['Mod+F', 'Find and replace'],
       ['Mod+S', 'Save now'],
       ['Mod+P', 'Print or save as PDF'],

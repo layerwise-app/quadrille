@@ -32,7 +32,7 @@ function InvitePage() {
         intro={`Invitations work once and for ${config.invites.validDays} days. Ask the person who invited you for a new one.`}
       >
         <Button asChild variant='outline'>
-          <Link to='/'>Go to the front page</Link>
+          <Link to='/'>Open {config.name}</Link>
         </Button>
       </AccountPage>
     );

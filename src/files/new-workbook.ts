@@ -1,21 +1,26 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
-import { newId } from '~/lib/ids';
 import { config } from '~/quadrille.config';
 import { newWorkbook } from '~/workbook/doc';
-import { putOpened } from './opening';
+import type { OpenedWorkbook } from './opening';
 
-/** Starts an empty workbook in this browser. */
+export const UNTITLED = 'Untitled workbook';
+
+export const blankWorkbook = (): OpenedWorkbook => ({
+  name: UNTITLED,
+  doc: newWorkbook(UNTITLED, config.fonts.cells, config.fonts.cellSize),
+  original: null
+});
+
+/** Where an empty workbook is until its first change */
+export const isBlankAddress = (path: string) =>
+  path === '/' || path === '/sheet/new';
+
+/** Starts an empty workbook without an account. */
 export function useNewWorkbook(): () => void {
   const navigate = useNavigate();
-  return useCallback(() => {
-    const id = newId();
-    const name = 'Untitled workbook';
-    const doc = newWorkbook(name, config.fonts.cells, config.fonts.cellSize);
-    putOpened(id, { name, doc, original: null });
-    void import('./local-store').then(({ saveLocal }) =>
-      saveLocal(id, name, doc, null)
-    );
-    void navigate({ to: '/sheet/$id', params: { id } });
-  }, [navigate]);
+  return useCallback(
+    () => void navigate({ to: '/sheet/$id', params: { id: 'new' } }),
+    [navigate]
+  );
 }

@@ -27,7 +27,7 @@ export function MenuContent({
 }
 
 const item =
-  'flex min-h-8 cursor-pointer items-center gap-3 px-3 py-1.5 outline-none select-none data-disabled:cursor-default data-disabled:text-[var(--ink-soft)] data-highlighted:bg-[var(--pen-wash)]';
+  'flex min-h-8 max-md:min-h-10 cursor-pointer items-center gap-3 px-3 py-1.5 outline-none select-none data-disabled:cursor-default data-disabled:text-[var(--ink-soft)] data-highlighted:bg-[var(--pen-wash)]';
 
 export function MenuItem({
   className,
@@ -50,7 +50,9 @@ export function MenuItem({
         <>
           <span className='flex-1'>{children}</span>
           {shortcut ? (
-            <span className='text-xs text-[var(--ink-soft)]'>{shortcut}</span>
+            <span className='text-xs text-[var(--ink-soft)] max-md:hidden'>
+              {shortcut}
+            </span>
           ) : null}
         </>
       )}

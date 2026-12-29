@@ -22,7 +22,6 @@ export type PaperColors = {
 
 export const config = {
   name: 'Quadrille',
-  tagline: 'Open an Excel file, change it, and get it back intact.',
 
   colors: {
     light: {

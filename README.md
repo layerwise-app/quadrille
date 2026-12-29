@@ -4,7 +4,7 @@
 
 <img src="public/logo.svg" alt="" width="64" height="64" />
 
-An online spreadsheet that opens a real .xlsx file, lets you edit it, and gives it back with only your changes in it. It works without an account, and then the file never leaves the browser. With an account, workbooks are saved, organized, and shared with a team. The whole app is yours to change.
+An online spreadsheet that opens a real .xlsx file, lets you edit it, and gives it back with only your changes in it. Opening the site opens a sheet: people type at once, or open a file. It works without an account, and then the file never leaves the browser. With an account, workbooks are saved, organized, and shared with a team. The whole app is yours to change.
 
 ## What it does
 
@@ -46,7 +46,7 @@ Colors and fonts of the pages are CSS variables in [`src/styles/design-system.cs
 1. Put your .xlsx file in `public/samples`.
 2. In [`src/samples/index.ts`](src/samples/index.ts), change `file`, `name`, and `about` on the line you want to replace. Leave the `id`.
 
-The home page, its buttons, and the receipt and changes shown there follow. `season-budget` is the sample that the home page works with, so give it a file with a chart.
+The start hint in an empty workbook and the Files menu follow. If `samples` is off in the config, both leave them out.
 
 The 4 that come with the app are written by `scripts/samples`. `pnpm run samples` writes all 4 again under the names in `src/samples/index.ts`, so don't run it after you replace 1.
 
@@ -63,7 +63,8 @@ The formula bar then suggests it as you type, with its description and arguments
 | Folder | What's in it |
 | --- | --- |
 | `src/xlsx` | Reads and writes .xlsx files. No browser or React code |
-| `src/editor` | The editor: Univer, its theme, the receipt, changes, stamps, and print |
+| `src/editor` | The editor: Univer, its theme, the receipt, changes, stamps, help, and print |
+| `src/components` | What's around the editor: the sheet for guests (`guest-sheet.tsx`), the Files menu, the start hint, and the frame the server sends |
 | `src/files` | Opening files in a worker, the browser's own storage, and uploads (`arrivals.ts` for new workbooks) |
 | `src/functions` | Your own functions |
 | `src/workbook` | Stamps, charts, versions, and saving |
@@ -73,7 +74,8 @@ The formula bar then suggests it as you type, with its description and arguments
 
 ## How it's stored
 
-- Without an account, workbooks are in the browser's IndexedDB. Nothing is sent.
+- Without an account, workbooks are in the browser's IndexedDB. Nothing is sent. An empty workbook is stored with its first change, and then moves from `/` to its own address, `/sheet/…`.
+- The browser remembers the workbook used last and the place in it, and `/` opens it again. For members, `/` goes to the list of workbooks.
 - With an account, a new workbook opens at once from the browser and is uploaded behind the sheet. It stays in IndexedDB until the workspace has all of it, and the next visit goes on with an upload that was cut off.
 - With an account, the database holds records, and private Storage holds contents and original files, compressed in the browser. Local preview and the published app use the same Storage.
 - Trash is emptied when a list is opened, 30 days after a workbook was deleted. There are no scheduled tasks.

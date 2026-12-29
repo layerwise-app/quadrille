@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { FilesMenu } from '~/components/files-menu';
 import { TeamStatus } from '~/components/save-status';
 import { LoadingSheet, MissingWorkbook } from '~/components/sheet-states';
 import { ShareDialog } from '~/components/share-dialog';
@@ -219,13 +220,14 @@ function TeamWorkbookPage({ id }: { id: string }) {
             team.current.session = handle.session;
         }}
         workbook={workbook}
-        home='/dashboard'
+        files={
+          <FilesMenu who='member' onNew={canEditRole ? create : undefined} />
+        }
         readOnly={!state.canEdit}
         status={<TeamStatus state={state} />}
         notice={<PenNotice state={state} team={team} />}
         onChange={() => team.current?.changed()}
         onSaveNow={() => void team.current?.autosave.flush()}
-        onNew={canEditRole ? create : undefined}
         onName={
           canEditRole
             ? (name) => {

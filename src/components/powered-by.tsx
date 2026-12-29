@@ -1,28 +1,16 @@
-/** The Layerwise badge, for light and dark paper. */
-export function PoweredBy() {
+import { cn } from '~/lib/utils';
+
+/** A small link; in menus it takes the look of an item. */
+export function PoweredBy({ className, ...props }: { className?: string }) {
   return (
     <a
+      {...props}
       href='https://layerwise.app'
       target='_blank'
       rel='noopener'
-      className='inline-block rounded-[3px]'
+      className={cn('text-xs text-soft hover:text-ink hover:underline', className)}
     >
-      <img
-        src='https://layerwise.app/powered-by.png'
-        alt='Powered by Layerwise'
-        width={174}
-        height={28}
-        loading='lazy'
-        className='dark:hidden'
-      />
-      <img
-        src='https://layerwise.app/powered-by-dark.png'
-        alt='Powered by Layerwise'
-        width={174}
-        height={28}
-        loading='lazy'
-        className='hidden dark:block'
-      />
+      Powered by Layerwise
     </a>
   );
 }

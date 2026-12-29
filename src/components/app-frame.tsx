@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router';
 import { useTheme } from 'next-themes';
 import type { ReactNode } from 'react';
+import { useWorkspaceFiles } from '~/files/use-workspace-files';
 import { signOut } from '~/lib/auth-client';
 import { config } from '~/quadrille.config';
 import type { listWorkspaces } from '~/server/functions';
-import { Logo } from './logo';
+import { FilesMenu } from './files-menu';
 import {
   Menu,
   MenuCheck,
@@ -31,28 +32,29 @@ export function AppFrame({
   workspaces,
   user,
   side,
+  onNew,
   children
 }: {
   workspace: Workspace;
   workspaces: Workspace[];
-  user: { name: string; email: string };
+  user: { id: string; name: string; email: string };
   /** What stands left of the margin line on wide screens */
   side?: ReactNode;
+  /** Starts a workbook in the open folder; without it, in no folder */
+  onNew?: () => void;
   children: ReactNode;
 }) {
   const { resolvedTheme, setTheme } = useTheme();
   const search = { ws: workspace.id };
+  const files = useWorkspaceFiles(
+    user.id,
+    !onNew && workspace.role !== 'viewer' ? workspace.id : null,
+    null
+  );
   return (
     <div className='flex min-h-dvh flex-col'>
       <header className='sticky top-0 z-20 flex h-11 shrink-0 items-center border-b border-line-strong bg-paper'>
-        <Link
-          to='/dashboard'
-          search={search}
-          aria-label='All workbooks'
-          className='flex h-full w-[46px] shrink-0 items-center justify-center hover:bg-wash focus-visible:outline-offset-[-2px]'
-        >
-          <Logo className='size-6' />
-        </Link>
+        <FilesMenu who='member' inEditor={false} onNew={onNew ?? files.create} />
         <span className='h-full w-[1.5px] shrink-0 bg-margin max-md:hidden' />
         <Menu>
           <MenuTrigger asChild>
@@ -131,17 +133,6 @@ export function AppFrame({
               }
             >
               Sign out
-            </MenuItem>
-            <MenuLine />
-            <MenuItem asChild>
-              <a
-                href='https://layerwise.app'
-                target='_blank'
-                rel='noopener'
-                className='text-soft'
-              >
-                Powered by Layerwise
-              </a>
             </MenuItem>
           </MenuContent>
         </Menu>
